@@ -157,8 +157,10 @@
           <button class="close" aria-label="Close" type="button">×</button>
         </div>
         <label for="run-idea">What should the factory build?</label>
+        <p id="run-help">Describe an offline web app. You’ll review its spec before the build starts.</p>
         <textarea
           id="run-idea"
+          aria-describedby="run-help"
           required
           maxlength="4000"
           rows="4"
