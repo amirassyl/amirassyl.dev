@@ -744,22 +744,22 @@ $("worker-select")
   });
 $("office-canvas").addEventListener("worker-select", (e) => openWorker(e.detail.name));
 office.mount($("office-canvas"));
-let replay;
+const replays = new Map();
 let applied = 0;
 connectFactory({
-  async loadReplay(stillSelected) {
+  async loadReplay(mode, stillSelected) {
     live = false;
     pause();
     reset();
     render();
     $("connection").textContent = "Loading replay";
-    if (!replay) {
-      const response = await fetch("./replay.json");
+    if (!replays.has(mode)) {
+      const response = await fetch(mode === "notes" ? "./notes-replay.json" : "./replay.json");
       if (!response.ok) throw Error("Replay unavailable");
-      replay = await response.json();
+      replays.set(mode, await response.json());
     }
     if (!stillSelected()) return;
-    tape = replay;
+    tape = replays.get(mode);
     $("connection").textContent = "Recorded run";
     $("playback").hidden = false;
     seek(1);

@@ -143,7 +143,7 @@ export function connectFactory({ loadReplay, beginLive, updateLive }) {
       beginLive(run);
       poll(version);
     } else {
-      loadReplay(() => version === generation).catch(() => {
+      loadReplay(mode, () => version === generation).catch(() => {
         if (version === generation) byId("connection").textContent = "Replay unavailable";
       });
     }
@@ -254,5 +254,6 @@ export function connectFactory({ loadReplay, beginLive, updateLive }) {
     else { byId("spec-error").textContent = "Describe the change you want."; field.focus(); }
   };
   liveOption.disabled = !run;
-  select(run ? "live" : "replay");
+  const requestedReplay = new URLSearchParams(location.search).get("replay");
+  select(requestedReplay === "notes" ? "notes" : run ? "live" : "replay");
 }
