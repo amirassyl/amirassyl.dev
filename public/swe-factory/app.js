@@ -1,3 +1,4 @@
+import { connectFactory } from "./live.js";
 const office = window.OfficeScene;
 
 const $ = (id) => document.getElementById(id);
@@ -29,6 +30,7 @@ const stageFor = {
   release: 4,
 };
 const seen = new Set();
+let live = false;
 let state, tape = [], cursor = 0, timer, speed = 1;
 const time = (stamp) =>
   new Date(stamp).toLocaleTimeString([], {
@@ -501,8 +503,8 @@ function release() {
     );
     return;
   }
-  const href = url(data.url),
-    pr = url(data.pr);
+  const href = live ? null : url(data.url),
+    pr = live ? null : url(data.pr);
   for (const [name, dest] of [
     ["Open preview", href],
     ["View pull request", pr],
@@ -740,17 +742,50 @@ $("worker-select")
   .addEventListener("toggle", () => {
     if ($("worker-select").closest("details").open) workerDetail();
   });
-$("new-run").onclick = () => location.assign("./counter.html");
 $("office-canvas").addEventListener("worker-select", (e) => openWorker(e.detail.name));
 office.mount($("office-canvas"));
-try {
-  const response = await fetch("./replay.json");
-  if (!response.ok) throw new Error("Replay unavailable");
-  tape = await response.json();
-  $("connection").textContent = "Recorded run";
-  $("playback").hidden = false;
-  seek(1);
-  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) play();
-} catch {
-  $("connection").textContent = "Replay unavailable";
-}
+let replay;
+let applied = 0;
+connectFactory({
+  async loadReplay(stillSelected) {
+    live = false;
+    pause();
+    reset();
+    render();
+    $("connection").textContent = "Loading replay";
+    if (!replay) {
+      const response = await fetch("./replay.json");
+      if (!response.ok) throw Error("Replay unavailable");
+      replay = await response.json();
+    }
+    if (!stillSelected()) return;
+    tape = replay;
+    $("connection").textContent = "Recorded run";
+    $("playback").hidden = false;
+    seek(1);
+    if (!calm.matches) play();
+  },
+  beginLive(run) {
+    live = true;
+    pause();
+    $("playback").hidden = true;
+    reset();
+    applied = 0;
+    state.run = run.id;
+    state.idea = run.idea || "";
+    render();
+  },
+  updateLive(snapshot) {
+    const events = Array.isArray(snapshot.events) ? snapshot.events : [];
+    for (let i = applied; i < events.length; i++) {
+      const event = apply(events[i], "live-" + i);
+      if (applied > 0 && event) animateEvent(event);
+    }
+    applied = events.length;
+    if (snapshot.status === "failed") {
+      state.failed = true;
+      state.failure ||= snapshot.error || "This run stopped before release.";
+    }
+    render();
+  },
+});

@@ -14,10 +14,16 @@
   // Pixel Amir's chat (/api/chat). Counters are per Cloudflare location; period must be 10 or 60 s.
   "ratelimits": [
     // One visitor (by IP): 8 messages a minute.
+    { "name": "FACTORY_VISITOR_LIMIT", "namespace_id": "4111", "simple": { "limit": 10, "period": 60 } },
     { "name": "CHAT_VISITOR_LIMIT", "namespace_id": "4101", "simple": { "limit": 8, "period": 60 } },
     // Everyone together: stay under Gemini's free-tier requests per minute.
     { "name": "CHAT_SITE_LIMIT", "namespace_id": "4102", "simple": { "limit": 12, "period": 60 } }
   ],
+  "vars": { "FACTORY_RUNNER_SECRET_SHA256": "520a2d37f4b7e64482afbbcd3fe75cfd6b738066b213bf25c5ebeee42bc4e34f" },
+  "durable_objects": {
+    "bindings": [{ "name": "FACTORY_QUEUE", "class_name": "FactoryQueue" }]
+  },
+  "migrations": [{ "tag": "factory-queue-v1", "new_sqlite_classes": ["FactoryQueue"] }],
   "routes": [
     { "pattern": "amirassyl.dev", "custom_domain": true },
     { "pattern": "www.amirassyl.dev", "custom_domain": true }

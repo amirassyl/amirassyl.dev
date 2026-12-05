@@ -31,7 +31,7 @@
               <span aria-hidden="true" class="ask-icon">✧</span>Ask Scramble
             </button>
             <div class="action">
-              <button id="new-run" class="primary">Try the counter</button>
+              <button id="new-run" class="primary" aria-haspopup="dialog">I want to build a new project</button>
               <p id="run-reason" role="status"></p>
             </div>
             <button id="channel-open" class="side" aria-haspopup="dialog">
@@ -47,14 +47,73 @@
         </div>
       </section>
       <div class="workbench">
-        
+        <section
+          id="spec-review"
+          class="spec-review"
+          aria-labelledby="spec-title"
+          hidden
+        >
+          <div class="section-heading">
+            <h2 id="spec-title">Review spec</h2>
+            <span class="mono" id="spec-version"></span>
+          </div>
+          <p id="spec-status" role="status"></p>
+          <div id="spec-draft">
+            <h3>Proposed behaviors</h3>
+            <ul id="spec-behaviors"></ul>
+            <h3>Assumptions that affect the build</h3>
+            <ul id="spec-assumptions"></ul>
+            <p id="spec-no-assumptions" hidden>None flagged.</p>
+            <div id="spec-actions">
+              <button type="button" class="primary" id="spec-approve">
+                Approve spec
+              </button>
+              <button
+                type="button"
+                id="spec-revise"
+                aria-controls="spec-changes"
+                aria-expanded="false"
+              >
+                Revise
+              </button>
+            </div>
+            <form
+              id="spec-changes"
+              method="post"
+              aria-label="Request a spec revision"
+              hidden
+            >
+              <label id="changes-label" for="spec-feedback"
+                >What should change?</label
+              >
+              <textarea
+                id="spec-feedback"
+                name="feedback"
+                rows="3"
+                maxlength="8000"
+                required
+              ></textarea>
+              <button type="submit" class="primary" id="spec-send">
+                Request revision
+              </button>
+              <button type="button" id="spec-cancel">Cancel</button>
+            </form>
+          </div>
+          <p id="spec-error" role="alert"></p>
+        </section>
 
         <div class="run-strip">
           <div>
             <span id="connection" role="status">Connecting</span
             ><strong id="idea">Waiting for a run</strong>
           </div>
-          
+          <label
+            ><span class="visually-hidden">Event source</span
+            ><select id="source">
+              <option value="live" disabled>Your live run</option>
+              <option value="replay" selected>Counter replay</option>
+            </select></label
+          >
         </div>
         <div class="playback" id="playback" hidden>
           <button id="play">Play</button
@@ -68,7 +127,6 @@
           <summary>Run details</summary>
           <div class="section-heading">
             <p id="run-id"></p>
-            
           </div>
           <div class="metrics" id="metrics"></div>
           <div class="section-heading">
@@ -86,10 +144,29 @@
           <div id="worker-detail"></div>
           <h2>Release</h2>
           <div class="ship" id="ship"></div>
+          <button id="download-project" type="button" hidden>Download project (.zip)</button>
+          <p id="download-error" role="alert" hidden></p>
         </details>
       </div>
     </main>
-    
+    <dialog id="run-dialog" aria-labelledby="run-title">
+      <form id="run-form" novalidate>
+        <div class="section-heading">
+          <h2 id="run-title">Start a run</h2>
+          <button class="close" aria-label="Close" type="button">×</button>
+        </div>
+        <label for="run-idea">What should the factory build?</label>
+        <textarea
+          id="run-idea"
+          required
+          maxlength="4000"
+          rows="4"
+          placeholder="A simple notes app"
+        ></textarea>
+        <p id="run-error" role="alert"></p>
+        <button class="primary" id="submit-run">Start run</button>
+      </form>
+    </dialog>
     <dialog id="ask-dialog" aria-labelledby="ask-title">
       <div class="section-heading">
         <h2 id="ask-title">Ask Scramble</h2>

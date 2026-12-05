@@ -3,7 +3,10 @@
 import { handleChat, type ChatEnv } from './chat';
 import { handleObsidian } from './obsidian';
 
-type Env = ChatEnv;
+import { handleFactory, type FactoryEnv } from './factory';
+export { FactoryQueue } from './factory';
+
+type Env = ChatEnv & FactoryEnv;
 
 const APEX = 'amirassyl.dev';
 
@@ -18,6 +21,7 @@ export default {
       return Response.redirect(url.toString(), 301);
     }
 
+    if (url.pathname.startsWith('/api/factory/')) return handleFactory(request, env);
     if (url.pathname === '/api/chat') return handleChat(request, env);
     if (url.pathname === '/o') return handleObsidian(url);
 
