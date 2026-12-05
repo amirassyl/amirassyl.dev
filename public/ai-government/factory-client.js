@@ -53,7 +53,7 @@
           clearTimeout(timer);
           const bytes=new Uint8Array(await (await api(path+'/download',run.token)).arrayBuffer());
           if(bytes.length>500000) throw Error('The tool is too large to display.');
-          const files=window.fflate.unzipSync(bytes,{filter:f=>/(^|\/)public\/helper\.json$/.test(f.name)&&f.originalSize<=30000});
+          const files=window.fflate.unzipSync(bytes,{filter:f=>['helper.json','public/helper.json'].includes(f.name)&&f.originalSize<=30000});
           const file=Object.values(files)[0];
           if(!file) throw Error('The build did not return a displayable checklist.');
           const {order}=JSON.parse(new TextDecoder().decode(file));
