@@ -22,13 +22,6 @@
     <output id="count" aria-label="Count:" aria-live="polite" aria-atomic="true">0</output>
     <button id="add" type="button">Add</button>
   </main>
-  <script type="module">
-    const output = document.querySelector('#count');
-    let count = 0n;
-    document.querySelector('#add').addEventListener('click', () => {
-      count += 1n;
-      output.value = count.toString();
-    });
-  </script>
+  <script type="module" src="./counter.js"></script>
 </body>
 </html>

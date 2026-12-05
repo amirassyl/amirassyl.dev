@@ -370,20 +370,6 @@ function release() {
     a.target = "_blank";
     panel.append(a);
   }
-  if (href) {
-    const frame = el("iframe");
-    frame.title = "Shipped app preview";
-    const localPreview = /^\/preview\/[a-zA-Z0-9_-]+\/$/.test(data.url);
-    frame.setAttribute(
-      "sandbox",
-      localPreview
-        ? "allow-scripts allow-forms allow-same-origin"
-        : "allow-scripts",
-    );
-    frame.referrerPolicy = "no-referrer";
-    frame.src = href;
-    panel.append(frame);
-  }
   if (Array.isArray(data.criteria) && data.criteria.length) {
     const table = el("table", undefined, "trace");
     const headings = table.createTHead().insertRow();
