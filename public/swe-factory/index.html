@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <base href="/swe-factory/">
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#171827" />
+    <title>Scramble · SWE Factory</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script defer src="office.js"></script>
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <header class="masthead">
+      <h1>
+        <a class="brand" href="./"
+          ><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span
+          >Scramble</a
+        >
+      </h1>
+    </header>
+    <main>
+      <section class="studio" aria-label="Factory office">
+        <div class="scene">
+          <canvas
+            id="office-canvas"
+            width="640"
+            height="336"
+            role="img"
+            aria-label="Eight workers in the Scramble office. Read their current tasks in Run details and their updates in Team channel."
+          ></canvas>
+        </div>
+        <p id="office-update" role="status"></p>
+        <nav class="dock" aria-label="Office controls">
+          <button id="ask-open" aria-haspopup="dialog">
+            <span aria-hidden="true" class="ask-icon">✧</span>Ask Scramble
+          </button>
+          <a class="primary" href="counter.html">Try the counter</a>
+          <button id="channel-open" aria-haspopup="dialog">
+            <span aria-hidden="true" class="channel-icon">≡</span>Team channel
+          </button>
+        </nav>
+      </section>
+      <div class="workbench">
+        
+
+        <div class="run-strip">
+          <div>
+            <span id="connection" role="status">Connecting</span
+            ><strong id="idea">Waiting for a run</strong>
+          </div>
+          
+        </div>
+        <div class="playback" id="playback" hidden>
+          <button id="play">Play</button
+          ><label for="seek">Replay position</label>
+          <input type="range" id="seek" min="0" max="0" value="0" /><output
+            id="position"
+          ></output>
+          <button id="speed" aria-label="Playback speed">1×</button>
+        </div>
+        <details class="details">
+          <summary>Run details</summary>
+          <div class="section-heading">
+            <p id="run-id"></p>
+            
+          </div>
+          <div class="metrics" id="metrics"></div>
+          <div class="section-heading">
+            <h2>Task board</h2>
+            <span id="board-count"></span>
+          </div>
+          <div class="board" id="board"></div>
+          <div class="section-heading">
+            <h2>Worker activity</h2>
+            <label
+              ><span class="visually-hidden">Worker</span
+              ><select id="worker-select"></select
+            ></label>
+          </div>
+          <div id="worker-detail"></div>
+          <h2>Release</h2>
+          <div class="ship" id="ship"></div>
+        </details>
+      </div>
+    </main>
+    
+    <dialog id="ask-dialog" aria-labelledby="ask-title">
+      <div class="section-heading">
+        <h2 id="ask-title">Ask Scramble</h2>
+        <button class="close" aria-label="Close" type="button">×</button>
+      </div>
+      <div id="ask-history" role="log" aria-label="Conversation"></div>
+      <form id="ask-form">
+        <label for="ask-input">Ask about this run</label>
+        <div class="composer">
+          <input
+            id="ask-input"
+            required
+            maxlength="1000"
+            placeholder="Who’s working right now?"
+            autocomplete="off"
+          /><button class="primary">Ask</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="channel-dialog" aria-labelledby="channel-title">
+      <div class="section-heading">
+        <h2 id="channel-title">Team channel</h2>
+        <span id="post-count"></span
+        ><button class="close" aria-label="Close" type="button">×</button>
+      </div>
+      <div id="messages" class="messages"></div>
+    </dialog>
+  </body>
+</html>
