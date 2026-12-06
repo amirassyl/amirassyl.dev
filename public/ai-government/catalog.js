@@ -1,6 +1,7 @@
 window.services = [
   {
     id: "ie",
+    preparation: "Choosing a tax authority, organizing business information, reviewing the notification, and checking for a response.",
     title: "Register as an individual entrepreneur",
     keywords: ["individual entrepreneur", "sole proprietor", "sole trader", "freelancer", "self-employed", "self employed", "just me", "on my own", "sole proprietorship", "ie"],
     description: "To start as an individual entrepreneur, file a start-of-activity notification on Kazakhstan’s e-Licensing portal.",
@@ -10,6 +11,7 @@ window.services = [
   },
   {
     id: "llp",
+    preparation: "Preparing partnership and founder information, choosing a registration type, reviewing the application, and checking the decision.",
     title: "Register a limited liability partnership",
     keywords: ["llp", "limited liability", "legal entity", "incorporate", "partnership", "company"],
     description: "Use eGov’s legal entity registration service and choose the partnership registration option.",
@@ -19,6 +21,7 @@ window.services = [
   },
   {
     id: "criminal",
+    preparation: "Preparing a certificate request, reviewing it, and checking for the result.",
     title: "Get a certificate of no criminal record",
     keywords: ["criminal", "police clearance", "police check", "background check", "police certificate", "good conduct"],
     description: "Sign in to eGov to request your certificate. You can sign with a digital signature or an SMS code if your phone is registered.",
@@ -28,6 +31,7 @@ window.services = [
   },
   {
     id: "birth",
+    preparation: "Preparing a replacement request, reviewing it, checking whether a fee applies, and tracking collection or delivery instructions.",
     title: "Replace a birth certificate",
     keywords: ["birth certificate", "birth record", "duplicate birth", "replacement birth", "lost birth"],
     description: "For a copy of an existing birth certificate, use eGov’s re-issuance service.",
@@ -37,6 +41,7 @@ window.services = [
   },
   {
     id: "marriage",
+    preparation: "Preparing a replacement request, reviewing it, checking whether a fee applies, and tracking the official notification.",
     title: "Replace a marriage certificate",
     keywords: ["marriage certificate", "marriage record", "duplicate marriage", "wedding certificate", "replacement marriage", "lost marriage"],
     description: "Request another copy of an existing marriage certificate through eGov.",
@@ -46,6 +51,7 @@ window.services = [
   },
   {
     id: "newborn",
+    preparation: "Preparing a birth registration request, reviewing the details, checking the result, and organizing the originals listed in any appointment notice.",
     title: "Register a newborn",
     keywords: ["newborn", "new baby", "had a baby", "register a birth", "register my baby", "register my child", "register a newborn", "birth registration"],
     description: "Use the childbirth registration service to record your baby’s birth and request a first birth certificate.",
@@ -55,6 +61,7 @@ window.services = [
   },
   {
     id: "wedding",
+    preparation: "Choosing a registry office, reviewing the application, planning for the second person to confirm within 48 hours, and checking the official notice.",
     title: "Apply to register a marriage",
     keywords: ["get married", "getting married", "marry", "register a marriage", "register our marriage", "marriage application", "marriage registration", "plan a wedding"],
     description: "Start the marriage application on eGov. Your future spouse will need to confirm it within 48 hours.",

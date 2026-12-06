@@ -103,6 +103,20 @@ function publicEvent(event: unknown, id: string) {
     agent: cleanText(String(event.agent ?? '')), data }];
 }
 
+// Only expose known runner messages. A build process can emit private diagnostics.
+function publicBuildError(reason: unknown): string {
+  switch (reason) {
+    case 'This demo builds offline frontend apps. Try a simple counter, planner or local game.':
+      return 'This factory builds offline tools. Describe what the tool should help you do on your device.';
+    case 'This build would require a backend. Try a brief for an offline frontend.':
+    case 'The build runner could not start.':
+    case 'The build runner stopped before finishing.':
+      return reason;
+    default:
+      return 'The factory could not finish this build.';
+  }
+}
+
 function publicReview(value: unknown) {
   if (!isObject(value) || !Number.isSafeInteger(value.revision) || !['pending','approve','revise'].includes(String(value.status))) return null;
   const lines = (v: unknown) => Array.isArray(v) ? v.filter((s): s is string => typeof s === 'string').slice(0, 100).map(cleanText) : [];
@@ -211,7 +225,7 @@ export class FactoryQueue {
     const events = data.events.flatMap(e => publicEvent(e, run.id));
     const review = data.status === 'running' ? publicReview(data.review) : null;
     const keep = review?.status === 'pending' && run.review && JSON.parse(run.review).revision === review.revision;
-    const message = data.status === 'failed' ? 'The factory could not finish this build.' : null;
+    const message = data.status === 'failed' ? publicBuildError(data.error) : null;
     this.sql.exec('UPDATE runs SET status=?,seen=?,events=?,review=?,decision=?,error=?,zip=? WHERE id=?',
       String(data.status), now, JSON.stringify(events), review ? JSON.stringify(review) : null, keep ? run.decision : null, message, zip, run.id);
     return response({ ok:true });

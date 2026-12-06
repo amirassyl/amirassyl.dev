@@ -2,7 +2,7 @@
   const $ = id => document.getElementById(id);
   const services = window.services || [];
   const normalize = text => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
-  let selected, sequence=0;
+  let selected, awaitingHelper=false, sequence=0;
   const startChoices=['I need a document','Register my business'];
   const business = s => /business|entrepreneur|legal entity|partnership/i.test(s.title);
   function element(tag, text, cls) {
@@ -21,7 +21,7 @@
     const context=selected;
     for(const label of labels){
       const btn=element('button',label); btn.type='button';
-      btn.onclick=()=>{selected=context;respond(label);}; row.append(btn);
+      btn.onclick=()=>{selected=context;awaitingHelper=false;respond(label);}; row.append(btn);
     }
     parent.append(row); bottom();
   }
@@ -53,12 +53,19 @@
     const seq=++sequence;
     message(text,'user');$('input').value='';
     const n=normalize(text);
-    if(selected && /checklist|custom helper|build a|calculator|custom form/.test(n)){
-      const s=selected, card=message('');
-      const data={title:s.title,items:s.steps,url:s.url};
-      if(!/checklist/.test(n) && window.buildCustomHelper)window.buildCustomHelper(card,data);
-      else if(window.renderChecklist)window.renderChecklist(card,data);
-      else { const list=element('ol');s.steps.forEach(v=>list.append(element('li',v)));card.append(list); }
+    if(selected && !awaitingHelper && n==='build a custom helper'){
+      awaitingHelper=true;
+      message('What would you like the helper to do for “'+selected.title+'”? Describe the tool without sharing personal details.');
+      $('input').focus();
+      return;
+    }
+    if(selected && (awaitingHelper || /custom helper|custom solution|build (a|an|me)|calculator|custom form|make (a|an|me)/.test(n))){
+      awaitingHelper=false;
+      window.buildCustomHelper(message(''),selected,text);
+      bottom();return;
+    }
+    if(selected && /checklist/.test(n)){
+      window.renderChecklist(message(''),{title:selected.title,items:selected.steps,url:selected.url});
       bottom();return;
     }
     const familyService = (id) => services.find(s=>s.id===id);
@@ -96,7 +103,7 @@
     if(seq===sequence)unknown();
   }
   function begin(){
-    ++sequence; selected=null;$('messages').replaceChildren();$('input').value='';
+    ++sequence; selected=null;awaitingHelper=false;$('messages').replaceChildren();$('input').value='';
     $('home').hidden=true;$('chat').hidden=false;
     choices(message('What are you trying to do?'),startChoices);$('input').focus();
   }
