@@ -103,6 +103,8 @@ function publicEvent(event: unknown, id: string) {
     agent: cleanText(String(event.agent ?? '')), data }];
 }
 
+const genericBuildError = 'The factory could not finish this build.';
+
 // Only expose known runner messages. A build process can emit private diagnostics.
 function publicBuildError(reason: unknown): string {
   switch (reason) {
@@ -113,7 +115,18 @@ function publicBuildError(reason: unknown): string {
     case 'The build runner stopped before finishing.':
       return reason;
     default:
-      return 'The factory could not finish this build.';
+      return genericBuildError;
+  }
+}
+
+function describeBlockedPhase(events: ReturnType<typeof publicEvent>) {
+  const blocked = events.findLast(event => event.type === 'task' && event.data.status === 'blocked');
+  switch (blocked?.data.kind) {
+    case 'ux': return 'The usability review was blocked. The factory withheld the release.';
+    case 'review': return 'The code review was blocked. The factory withheld the release.';
+    case 'qa': return 'Quality checks were blocked. The factory withheld the release.';
+    case 'triage': return 'The factory was blocked while investigating failed checks and withheld the release.';
+    default: return genericBuildError;
   }
 }
 
@@ -179,7 +192,9 @@ export class FactoryQueue {
     const decision = run.decision ? JSON.parse(run.decision) : null;
     if (request.method === 'GET') {
       if (review && decision?.revision === review.revision) review.status = decision.action;
-      return response({ status:run.status, events:JSON.parse(run.events), review, error:run.error, download:run.status === 'done' && Boolean(run.zip) });
+      const events = JSON.parse(run.events) as ReturnType<typeof publicEvent>;
+      const message = run.status === 'failed' && run.error === genericBuildError ? describeBlockedPhase(events) : run.error;
+      return response({ status:run.status, events, review, error:message, download:run.status === 'done' && Boolean(run.zip) });
     }
     if (run.status !== 'running' || !review || review.revision !== data.revision || review.status !== 'pending')
       return error('This draft is no longer awaiting a decision.', 409);
