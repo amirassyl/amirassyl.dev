@@ -254,7 +254,10 @@
   const finePointer = matchMedia('(hover: hover) and (pointer: fine)');
   const focus = (item) => {
     clearTimeout(unfocusTimer);
-    if (item && item !== focused && finePointer.matches) window.sound?.play('row');
+    if (item && item !== focused && finePointer.matches) {
+      const index = [...item.parentElement.children].indexOf(item);
+      window.sound?.entry?.(index, item.hasAttribute('data-focus') ? 1 : 0);
+    }
     if (focused) focused.classList.remove('previewed');
     focused = item;
     if (item) item.classList.add('previewed');

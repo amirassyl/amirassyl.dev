@@ -206,13 +206,10 @@
       noise({ f: 6000, f2: 900, q: 4, dur: 0.7, attack: 0.25, peak: 0.07, wet: 0.3 });
       tone({ f: 180, f2: 540, dur: 0.6, attack: 0.2, peak: 0.08, lp: 1400 });
     },
-    // Hovering down the home page lists: a soft, low thock per entry (a short sine
-    // sliding down, filtered dark), and a slightly higher one for plain links.
-    row() {
-      tone({ f: 150, f2: 132, dur: 0.05, peak: 0.09, attack: 0.005, lp: 540 });
-    },
+    // Contact links: a tiny glass tick, high and quick, with a breath of echo.
     link() {
-      tone({ f: 184, dur: 0.05, peak: 0.075, attack: 0.005, lp: 540 });
+      tone({ f: 2093, dur: 0.07, peak: 0.035, attack: 0.002, wet: 0.25 });
+      tone({ f: 3140, dur: 0.04, peak: 0.012, attack: 0.002 });
     },
     // Confirms the speaker was switched on: one short, soft rising blip, as loud as the day/night switch.
     on() {
@@ -221,7 +218,7 @@
   };
 
   // Shortest time between two plays of the same sound, so hovering back and forth never machine-guns.
-  const MIN_GAP = { gather: 900, row: 35, link: 35 };
+  const MIN_GAP = { gather: 900, link: 35 };
   // Sounds that mean the chat is no longer waiting, so the typing ticks stop.
   const ENDS_WAIT = new Set(['open', 'reply', 'error', 'close']);
   const lastPlayed = {};
@@ -246,7 +243,22 @@
     pop(520 * semi(PENTATONIC[code % 5] + 12 * ((code >> 2) % 2)), 0, 0.12, 0.06);
   }
 
-  window.sound = { play, talk };
+  // Hovering down the home page lists plays them like a kalimba: each entry is a soft
+  // pluck on Pixel Amir's pentatonic scale, stepping down as the pointer moves down,
+  // so a sweep down a list is a short falling run. Experience sits a fifth below Projects.
+  function entry(index, list = 0) {
+    if (!ready() || since('entry') < 35) return;
+    lastPlayed.entry = performance.now();
+    const step = 9 - index; // top of the list is highest
+    const octave = Math.floor(step / 5);
+    const note = PENTATONIC[((step % 5) + 5) % 5] + 12 * octave - (list ? 7 : 0);
+    const f = 196 * semi(note); // from G3
+    tone({ f, dur: 0.16, peak: 0.1, attack: 0.003, lp: 2200, wet: 0.12 });
+    tone({ f: f * 3.01, dur: 0.05, peak: 0.025, attack: 0.002 }); // the tine's bright onset
+    noise({ dur: 0.012, peak: 0.02, f: f * 8, q: 3 }); // thumb on metal
+  }
+
+  window.sound = { play, talk, entry };
 
   // The speaker button in the corner.
   function paint() {
