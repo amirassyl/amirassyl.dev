@@ -284,13 +284,19 @@
   // Linger out in the meadow and a slow melody (MELODY) plays in the same voice.
   const CHORD = [261.63, 329.63, 392.0, 493.88, 587.33, 739.99]; // C E G B D F#
   const SHIMMER = {
-    gap: 90, // ms between two shimmer notes at most
-    voices: 10, // notes sounding at once at most
-    peak: [0.009, 0.016], // volume: just past the edge -> deep in the meadow (quiet on purpose)
+    gap: [120, 55], // ms between two shimmer notes at most: sparse meadow -> full meadow
+    voices: [8, 14], // notes sounding at once at most: sparse -> full
+    peak: [0.015, 0.026], // volume: just past the edge -> deep in the meadow
+    fullness: [0.55, 1.35], // volume multiplier: one flower open -> a full meadow
+    sparkle: 0.18, // level of the extra octave-and-a-fifth overtone in a full meadow
     attack: 0.7, // s to swell in
     release: 3.4, // s to fade out
-    wet: 0.65, // share sent to the reverb
+    wet: [0.6, 0.78], // share sent to the reverb: sparse -> full
+    full: 40, // flowers open that count as a full meadow (about 1 - 1/e of the way)
   };
+  // how full the meadow is right now, 0..1, from the number of open flowers meadow.js reports
+  const meadowFull = (count) => 1 - Math.exp(-(count || 0) / SHIMMER.full);
+  const mix = (range, t) => range[0] + (range[1] - range[0]) * t;
   // An original phrase on the same chord: [note, beats]; one beat is MELODY_BEAT seconds.
   const N = { E4: 329.63, Fs4: 369.99, G4: 392.0, A4: 440.0, B4: 493.88, C5: 523.25, D5: 587.33, E5: 659.25, Fs5: 739.99, G5: 783.99 };
   const MELODY = [
@@ -302,7 +308,7 @@
     [N.C5, 1], [N.B4, 1], [N.A4, 1], [N.B4, 1], [N.G4, 4],
   ];
   const MELODY_BEAT = 0.46; // s
-  const MELODY_PEAK = 0.017;
+  const MELODY_PEAK = 0.028; // grows a little with the meadow, see melody()
 
   let reverb = null;
   function reverbBus() {
@@ -324,8 +330,8 @@
   }
 
   let sounding = 0;
-  function shimmerNote(f, peak, { attack = SHIMMER.attack, release = SHIMMER.release, pan = 0 } = {}) {
-    if (sounding >= SHIMMER.voices) return;
+  function shimmerNote(f, peak, { attack = SHIMMER.attack, release = SHIMMER.release, pan = 0, full = 0 } = {}) {
+    if (sounding >= mix(SHIMMER.voices, full)) return;
     sounding++;
     const t = ctx.currentTime + 0.01;
     const g = ctx.createGain();
@@ -333,7 +339,8 @@
     g.gain.linearRampToValueAtTime(peak, t + attack);
     g.gain.exponentialRampToValueAtTime(0.0001, t + attack + release);
     const end = t + attack + release + 0.1;
-    for (const [mult, level] of [[1, 1], [2, 0.25]]) {
+    for (const [mult, level] of [[1, 1], [2, 0.25], [3, SHIMMER.sparkle * full]]) {
+      if (level < 0.01) continue;
       const osc = ctx.createOscillator();
       osc.frequency.value = f * mult;
       const vib = ctx.createOscillator();
@@ -355,32 +362,36 @@
     const panner = ctx.createStereoPanner();
     panner.pan.value = pan;
     g.connect(panner);
+    const wet = mix(SHIMMER.wet, full);
     const dryPart = ctx.createGain();
-    dryPart.gain.value = 1 - SHIMMER.wet;
+    dryPart.gain.value = 1 - wet;
     const wetPart = ctx.createGain();
-    wetPart.gain.value = SHIMMER.wet;
+    wetPart.gain.value = wet;
     panner.connect(dryPart);
     dryPart.connect(master);
     panner.connect(wetPart);
     wetPart.connect(reverbBus());
   }
 
-  // one bloom: a random chord note (an octave up 40% of the time); `soft` halves it
-  function shimmer(depth = 0.5, soft = false) {
-    if (!ready() || since('shimmer') < SHIMMER.gap) return;
+  // one bloom: a random chord note (an octave up 40% of the time); `count` = flowers
+  // open now, so a fuller meadow sounds fuller and brighter; `soft` halves it
+  function shimmer(depth = 0.5, soft = false, count = 0) {
+    const full = meadowFull(count);
+    if (!ready() || since('shimmer') < mix(SHIMMER.gap, full)) return;
     lastPlayed.shimmer = performance.now();
     const f = CHORD[Math.floor(Math.random() * CHORD.length)] * (Math.random() < 0.4 ? 2 : 1);
-    const peak = (SHIMMER.peak[0] + (SHIMMER.peak[1] - SHIMMER.peak[0]) * depth) * (soft ? 0.5 : 1);
-    shimmerNote(f, peak, { pan: Math.random() - 0.5 });
+    const peak = mix(SHIMMER.peak, depth) * mix(SHIMMER.fullness, full) * (soft ? 0.5 : 1);
+    shimmerNote(f, peak, { pan: Math.random() - 0.5, full });
   }
 
   // the melody's note `step` (wraps around); returns seconds until the next note
-  function melody(step) {
+  function melody(step, count = 0) {
     const [f, beats] = MELODY[((step % MELODY.length) + MELODY.length) % MELODY.length];
     const gap = beats * MELODY_BEAT + (step % MELODY.length === MELODY.length - 1 ? 2.5 : 0); // rest before it repeats
     if (!ready()) return gap;
     const hold = Math.min(1.2, beats * MELODY_BEAT * 0.8);
-    shimmerNote(f, MELODY_PEAK, { attack: 0.18, release: 2.2 + hold, pan: Math.sin(step * 0.7) * 0.35 });
+    const full = meadowFull(count);
+    shimmerNote(f, MELODY_PEAK * mix([0.85, 1.2], full), { attack: 0.18, release: 2.2 + hold, pan: Math.sin(step * 0.7) * 0.35, full });
     return gap;
   }
 

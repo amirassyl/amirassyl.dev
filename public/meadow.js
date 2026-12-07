@@ -200,7 +200,7 @@
     while (free.length && made < SPAWN_PER_MOVE && flowers.size < MAX) {
       const s = free.splice(Math.floor(Math.random() * free.length), 1)[0];
       if (Math.random() > 0.3 + 0.6 * s.depth) continue; // sparser near the edge
-      window.sound?.shimmer?.(s.depth, melodyStep > 0); // softer while the melody plays
+      window.sound?.shimmer?.(s.depth, melodyStep > 0, flowers.size); // softer while the melody plays
       plant(s);
       made++;
     }
@@ -217,7 +217,7 @@
     melodyTimer = 0;
     const lingering = pointer.inside && outsideSince && performance.now() - outsideSince >= MELODY_AFTER;
     if (!lingering || root.dataset.sound !== 'on' || document.hidden) { melodyStep = 0; return; }
-    const next = window.sound?.melody?.(melodyStep) ?? 1;
+    const next = window.sound?.melody?.(melodyStep, flowers.size) ?? 1;
     melodyStep++;
     const spot = freeSpots(pointer.x, pointer.y, REACH + 10);
     if (spot.length && flowers.size < MAX) plant(spot[Math.floor(Math.random() * spot.length)]);
