@@ -53,6 +53,7 @@
 
   const canvas = document.createElement('canvas');
   canvas.setAttribute('aria-hidden', 'true');
+  canvas.className = 'cursor-trail'; // global.css hides it while a home page project preview is up
   Object.assign(canvas.style, {
     position: 'fixed',
     inset: '0',

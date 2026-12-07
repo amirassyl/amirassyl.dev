@@ -884,7 +884,14 @@ html.previewing .page > :not(.projects),
 html.previewing .projects > .label,
 html.previewing .projects li:not(.previewed) {
   opacity: 0.45;
-  filter: blur(2px);
+  filter: blur(1.2px);
+}
+/* The cursor dots (trail.js) step aside too, so the picture has the pointer to itself. */
+.cursor-trail {
+  transition: opacity 0.25s ease;
+}
+html.previewing .cursor-trail {
+  opacity: 0;
 }
 @media (prefers-reduced-motion: reduce) {
   html.previewing .page > :not(.projects),
