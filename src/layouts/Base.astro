@@ -1,6 +1,7 @@
 ---
 import '../styles/global.css';
 import { site } from '../data/site';
+import Corner from '../components/Corner.astro';
 import { fileVersion } from '../lib/assets';
 import { defaultImage, personSchema, serializeJsonLd, type JsonLd } from '../lib/structured-data';
 
@@ -72,38 +73,11 @@ const jsonLd = structuredData ? [structuredData].flat() : path === '/' ? [person
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>
-    <div class="corner">
-      <a class="corner-link" href="https://drive.google.com/file/d/1IizcpX3maw3DvW2PrZA5tQYSRP_Glcxi/view?usp=sharing" target="_blank" rel="noopener" aria-label="CV (opens in Google Drive)" title="CV">
-        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-          <path d="M14 3H7.5A1.5 1.5 0 0 0 6 4.5v15A1.5 1.5 0 0 0 7.5 21h9a1.5 1.5 0 0 0 1.5-1.5V7Z" />
-          <path d="M14 3v4h4M9 12h6M9 15.5h6" />
-        </svg>
-      </a>
-      <button class="sound-toggle" type="button" aria-label="Turn sound on" aria-pressed="false">
-        <svg class="muted" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-          <path d="M11 5 6.5 9h-3v6h3L11 19Z" />
-          <path d="m16 9.5 5 5M21 9.5l-5 5" />
-        </svg>
-        <svg class="loud" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-          <path d="M11 5 6.5 9h-3v6h3L11 19Z" />
-          <path d="M15.5 9a4.2 4.2 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11" />
-        </svg>
-      </button>
-      <button class="theme-toggle" type="button" aria-label="Switch to night mode" aria-pressed="false">
-        <svg class="moon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-          <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" />
-        </svg>
-        <svg class="sun" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-          <circle cx="12" cy="12" r="4" />
-          <path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8" />
-        </svg>
-      </button>
-    </div>
     {
       path !== '/' && (
         <header class:list={[wide ? 'wide' : 'wrap', 'crumb']}>
           <nav aria-label="Breadcrumb">
-            <a href="/">{site.shortName}</a>
+            <a class="crumb-name" href="/">{site.shortName}</a>
             {trail.map((item) => (
               <>
                 <span aria-hidden="true">/</span>
@@ -111,6 +85,7 @@ const jsonLd = structuredData ? [structuredData].flat() : path === '/' ? [person
               </>
             ))}
           </nav>
+          <Corner />
         </header>
       )
     }
@@ -141,59 +116,6 @@ const jsonLd = structuredData ? [structuredData].flat() : path === '/' ? [person
   .skip:focus {
     left: var(--space-2);
   }
-  /* Small icons in the top-right corner of the window: CV (Google Drive), sound, and the day/night switch. */
-  .corner {
-    position: fixed;
-    top: var(--space-4);
-    right: var(--space-4);
-    z-index: 5;
-    display: flex;
-    gap: var(--space-1);
-  }
-  .corner-link,
-  .sound-toggle,
-  .theme-toggle {
-    display: grid;
-    place-items: center;
-    width: 2.5rem;
-    height: 2.5rem;
-    padding: 0;
-    border: 0;
-    border-radius: 50%;
-    background: none;
-    color: var(--muted);
-    cursor: pointer;
-    transition: color var(--transition);
-  }
-  .corner-link:hover,
-  .corner-link[aria-current='page'],
-  .sound-toggle:hover,
-  .theme-toggle:hover {
-    color: var(--text);
-  }
-  .corner svg {
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.6;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-  }
-  /* The speaker is crossed out while sound is off and gives off waves while it is on. */
-  .sound-toggle .loud,
-  :global([data-sound='on']) .sound-toggle .muted {
-    display: none;
-  }
-  :global([data-sound='on']) .sound-toggle .loud {
-    display: block;
-  }
-  /* Show the moon by day (press for night) and the sun by night. */
-  .theme-toggle .sun,
-  :global([data-theme='dark']) .theme-toggle .moon {
-    display: none;
-  }
-  :global([data-theme='dark']) .theme-toggle .sun {
-    display: block;
-  }
   /* Inner pages get one quiet line back to the home page instead of a menu bar. */
   .crumb {
     padding-top: var(--space-page);
@@ -201,14 +123,28 @@ const jsonLd = structuredData ? [structuredData].flat() : path === '/' ? [person
     font-size: var(--text-sm);
     color: var(--muted);
   }
+  .crumb {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+  }
   .crumb nav {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
+    align-items: baseline;
     gap: 0 var(--space-2);
   }
   .crumb a {
     text-decoration-color: transparent;
+  }
+  /* The name looks the same as on the home page. */
+  .crumb .crumb-name {
+    font-family: var(--font-heading);
+    font-size: var(--text-base);
+    font-weight: var(--weight-bold);
+    letter-spacing: var(--tracking-tight);
+    color: var(--text);
   }
   .crumb a:hover {
     color: var(--text);
@@ -224,8 +160,7 @@ const jsonLd = structuredData ? [structuredData].flat() : path === '/' ? [person
   }
   @media print {
     .crumb,
-    .skip,
-    .corner {
+    .skip {
       display: none;
     }
   }

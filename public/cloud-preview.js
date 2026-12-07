@@ -258,8 +258,12 @@
   const focus = (item) => {
     clearTimeout(unfocusTimer);
     if (item && item !== focused && finePointer.matches) {
-      const index = [...item.parentElement.children].indexOf(item);
-      window.sound?.entry?.(index, item.hasAttribute('data-focus') ? 1 : 0);
+      // Projects whoosh; experience entries keep the kalimba pluck.
+      if (item.hasAttribute('data-preview')) window.sound?.project?.();
+      else {
+        const index = [...item.parentElement.children].indexOf(item);
+        window.sound?.entry?.(index, 1);
+      }
     }
     if (focused) focused.classList.remove('previewed');
     focused = item;

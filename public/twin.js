@@ -154,7 +154,7 @@
         <input name="message" type="text" autocomplete="off" maxlength="500" placeholder="${PLACEHOLDER}" aria-label="Message" required />
         <button type="submit" aria-label="Send">↑</button>
       </form>
-      <p class="twin-note">I'm an AI version of Amir. Chats are processed by OpenAI and saved so Amir can read them.</p>
+      <p class="twin-note">Powered by OpenAI. Conversations are stored.</p>
     </section>
     <button class="twin-me" type="button" aria-label="Talk to pixel Amir" aria-expanded="false" aria-controls="twin-bubble"></button>
   `;
@@ -417,6 +417,24 @@
     input.focus();
   }
 
+  // Sound starts muted, so after hi he points at it once: a tap on his line turns it on.
+  // It only lives on screen, so it is never sent to the model as part of the chat.
+  function nudgeSound() {
+    const toggle = document.querySelector('.sound-toggle');
+    if (!toggle || document.documentElement.dataset.sound === 'on') return;
+    const line = say('psst, sound is off. ', 'twin');
+    line.classList.add('twin-nudge');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'twin-nudge-on';
+    button.textContent = 'turn it on 🔊';
+    button.addEventListener('click', () => {
+      if (document.documentElement.dataset.sound !== 'on') toggle.click(); // inside the tap, so the browser lets it play
+      line.textContent = 'there we go 🔊';
+    });
+    line.append(button);
+  }
+
   function open(isOpen) {
     bubble.hidden = !isOpen;
     me.setAttribute('aria-expanded', String(isOpen));
@@ -432,11 +450,46 @@
         busy = false;
         input.disabled = lockedOut();
         chips.hidden = false;
+        nudgeSound();
         input.focus();
       });
       return;
     }
     input.focus();
+  }
+
+  // The "say hi :)" pill beside him (home page) takes turns with a sound reminder while
+  // sound is off, so visitors who never open the chat still hear about it. Tapping the
+  // reminder turns sound on; after that the pill just says hi again.
+  const hi = slot?.querySelector('.twin-hi');
+  const toggle = document.querySelector('.sound-toggle');
+  if (hi && toggle) {
+    const HI = hi.textContent;
+    const SOUND = "sound's off 🔊";
+    const soundOn = () => document.documentElement.dataset.sound === 'on';
+    let showingSound = false;
+    const show = (text, isSound) => {
+      showingSound = isSound;
+      hi.classList.toggle('is-sound', isSound);
+      if (lessMotion) return void (hi.textContent = text);
+      hi.classList.add('is-swapping');
+      setTimeout(() => {
+        hi.textContent = text;
+        hi.classList.remove('is-swapping');
+      }, 180);
+    };
+    const cycle = () => {
+      if (soundOn()) return void (showingSound && show(HI, false));
+      show(showingSound ? HI : SOUND, !showingSound);
+      setTimeout(cycle, showingSound ? 3500 : 5000);
+    };
+    if (!soundOn()) setTimeout(cycle, 3000);
+    hi.addEventListener('click', () => {
+      if (!showingSound) return;
+      if (!soundOn()) toggle.click(); // inside the tap, so the browser lets it play
+      show('there we go 🔊', false);
+      setTimeout(() => show(HI, false), 2000);
+    });
   }
 
   // A lockout or strikes from earlier in this tab carry over a page change.

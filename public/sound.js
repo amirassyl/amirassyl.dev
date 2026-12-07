@@ -1,6 +1,8 @@
 // Sound: small synthesized sounds for Pixel Amir and the page's interactive touches.
-// Everything is made in the browser with Web Audio, so there are no audio files to download.
-// It starts muted. The speaker in the top-right corner turns it on, and the choice is
+// Almost everything is made in the browser with Web Audio; the one recorded file is the
+// project hover whoosh (public/sounds/whoosh.m4a, "Whoosh Short 5" by Mellau on Freesound,
+// freesound.org/s/530448, CC BY-NC 4.0), fetched only once sound is on.
+// It starts muted. The speaker on the name's line or Pixel Amir's nudge turns it on, and the choice is
 // remembered on this device. Other scripts call window.sound.play(name) or
 // window.sound.talk(letter); both do nothing while muted.
 //
@@ -53,7 +55,10 @@
       feedback.connect(delay);
       darken.connect(master);
       ctx.addEventListener('statechange', () => {
-        if (ctx.state === 'running') for (const type of UNLOCK) removeEventListener(type, unlock, true);
+        if (ctx.state === 'running') {
+          for (const type of UNLOCK) removeEventListener(type, unlock, true);
+          loadWhoosh();
+        }
       });
     }
     if (ctx.state === 'suspended') ctx.resume().catch(() => {});
@@ -395,7 +400,50 @@
     return gap;
   }
 
-  window.sound = { play, talk, entry, shimmer, melody };
+  // Hovering a project plays a recorded whoosh. Moving to the next project cuts the
+  // previous one with a short fade, so a sweep down the list never stacks them up.
+  const WHOOSH_URL = '/sounds/whoosh.m4a';
+  const WHOOSH_GAIN = 0.25;
+  let whooshBuffer = null;
+  let whooshLoading = null;
+  let whooshVoice = null;
+  function loadWhoosh() {
+    if (whooshBuffer || whooshLoading || !ctx) return whooshLoading;
+    whooshLoading = fetch(WHOOSH_URL)
+      .then((response) => response.arrayBuffer())
+      .then((data) => ctx.decodeAudioData(data))
+      .then((buffer) => (whooshBuffer = buffer))
+      .catch(() => {
+        whooshLoading = null; // try again on the next hover
+      });
+    return whooshLoading;
+  }
+  function project() {
+    if (!ready()) return;
+    if (!whooshBuffer) return void loadWhoosh();
+    if (since('project') < 60) return;
+    lastPlayed.project = performance.now();
+    const t = ctx.currentTime;
+    if (whooshVoice) {
+      whooshVoice.gain.gain.cancelScheduledValues(t);
+      whooshVoice.gain.gain.setTargetAtTime(0, t, 0.03);
+      whooshVoice.source.stop(t + 0.2);
+    }
+    const source = ctx.createBufferSource();
+    source.buffer = whooshBuffer;
+    const gain = ctx.createGain();
+    gain.gain.value = WHOOSH_GAIN;
+    source.connect(gain);
+    gain.connect(master);
+    source.start(t);
+    const voice = { source, gain };
+    source.onended = () => {
+      if (whooshVoice === voice) whooshVoice = null;
+    };
+    whooshVoice = voice;
+  }
+
+  window.sound = { play, talk, entry, project, shimmer, melody };
 
   // The speaker button in the corner.
   function paint() {
