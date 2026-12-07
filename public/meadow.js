@@ -1,7 +1,9 @@
-// Meadow: the dot grid only covers an irregular oval around the page's content.
-// Past its wobbly edge the dots thin out and vanish, and out there, around the
-// pointer, they bloom into pressed flowers instead, stay a while, then close back
-// into buds and fade, so sweeping the outskirts leaves a short-lived meadow behind.
+// Meadow: an irregular oval sits around the page's content. The dot grid covers the
+// whole window but grows fainter the further a dot is from the middle. Outside the
+// oval's wobbly edge, around the pointer, the dots bloom into pressed flowers, stay
+// a while, then close back into buds and fade, so sweeping the outskirts leaves a
+// short-lived meadow behind. The cursor's own spring dots (trail.js) fade out just
+// before the edge, and flowers only start once they are gone.
 //
 // While this runs it draws the dots itself (on a canvas, same grid tokens as the
 // CSS dots in global.css) and adds .meadow-on to <html>, which hides the CSS dots.
@@ -25,7 +27,11 @@
   const MAX_FILL = [0.45, 0.43]; // ...but the oval never spans more than 90% / 86% of the window,
   // so the meadow wraps all the way round, top and bottom included
   const WOBBLE = [0.07, 0.05, 0.035]; // size of the 3rd, 5th, 7th wave around the edge
-  const EDGE_SOFT = 0.16; // how far (as oval radius) the dots take to fade out past the edge
+  const DOT_FULL = 0.5; // dots are at full strength up to this far out (1 = the oval's edge)
+  const DOT_FAINT = 1.7; // ...and fade to their faintest this far out
+  const DOT_MIN = 0.12; // the faintest a dot gets, at the window's corners
+  const TRAIL_BAND = [0.8, 0.97]; // cursor dots fade out between these distances
+  const TRAIL_GONE_MS = 250; // the cursor dots' fade (trail.js FADE_SPEED 10/s) before flowers start
   const MEADOW_DEPTH = 0.35; // flowers reach full size and density this far past the edge
 
   const REACH = 46; // px around the pointer in which dots may bloom
@@ -100,10 +106,9 @@
     const x0 = (W / 2) % gap, y0 = (H / 2) % gap;
     for (let x = x0; x < W; x += gap) {
       for (let y = y0; y < H; y += gap) {
-        const d = reach(x, y);
-        const a = d <= 1 ? 1 : 1 - (d - 1) / EDGE_SOFT;
-        if (a <= 0) continue;
-        dctx.globalAlpha = a;
+        const t = Math.min(1, Math.max(0, (reach(x, y) - DOT_FULL) / (DOT_FAINT - DOT_FULL)));
+        dctx.globalAlpha = 1 - (1 - DOT_MIN) * t * t * (3 - 2 * t); // smoothstep fade
+
         dctx.beginPath();
         dctx.arc(x, y, dotSize, 0, Math.PI * 2);
         dctx.fill();
@@ -136,15 +141,25 @@
   // day/night switch changes the dot colour
   new MutationObserver(drawDots).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
 
+  // trail.js asks how strong its cursor dots may be here: 1 inside, 0 at the meadow
+  window.meadow = {
+    trailStrength: (x, y) => Math.min(1, Math.max(0, (TRAIL_BAND[1] - reach(x, y)) / (TRAIL_BAND[1] - TRAIL_BAND[0]))),
+  };
+
   // ---- flowers ---------------------------------------------------------------
   const flowers = new Map(); // "col,row" -> flower
-  let raf = 0;
+  let raf = 0, outsideSince = 0;
   const rand = (a, b) => a + Math.random() * (b - a);
 
   addEventListener('pointermove', (e) => {
     if (e.pointerType === 'touch') return;
     const x = e.clientX, y = e.clientY;
-    if (reach(x, y) < 0.9) return; // well inside the oval: nothing blooms
+    // flowers wait until the cursor dots have faded: the pointer must have been past
+    // their band for a moment
+    if (window.meadow.trailStrength(x, y) > 0) { outsideSince = 0; return; }
+    const now = performance.now();
+    if (!outsideSince) outsideSince = now;
+    if (now - outsideSince < TRAIL_GONE_MS) return;
     const x0 = (W / 2) % gap, y0 = (H / 2) % gap;
     const c0 = Math.ceil((x - REACH - x0) / gap), c1 = Math.floor((x + REACH - x0) / gap);
     const r0 = Math.ceil((y - REACH - y0) / gap), r1 = Math.floor((y + REACH - y0) / gap);
