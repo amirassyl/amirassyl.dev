@@ -118,7 +118,7 @@ export async function handleChat(request: Request, env: ChatEnv, ctx?: Waiter): 
     }
     const reply = await startedReply(rest);
     if (reply) {
-      const logged = teeReply(reply, (text) => record(200, tone, text));
+      const logged = teeReply(reply, ctx, (text) => logChat(env, undefined, request, meta, { status: 200, tone, strikes, message, reply: text }));
       return new Response(logged.pipeThrough(new TextEncoderStream()), {
         headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-Pixie-Tone': tone },
       });

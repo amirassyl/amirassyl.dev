@@ -50,8 +50,8 @@ export function readMeta(body: unknown): ClientMeta {
 }
 
 // Save one message in the background, so logging never slows a reply or breaks the chat.
-export function logChat(env: ChatLogEnv, ctx: Waiter | undefined, request: Request, meta: ClientMeta, entry: LogEntry): void {
-  if (!env.CHAT_LOG) return;
+export function logChat(env: ChatLogEnv, ctx: Waiter | undefined, request: Request, meta: ClientMeta, entry: LogEntry): Promise<unknown> {
+  if (!env.CHAT_LOG) return Promise.resolve();
   const cf = ((request as Request & { cf?: Record<string, unknown> }).cf ?? {}) as Record<string, unknown>;
   const headers = Object.fromEntries([...request.headers].filter(([name]) => name !== 'cookie' && name !== 'authorization'));
   const saving = env.CHAT_LOG.prepare(
@@ -92,21 +92,31 @@ export function logChat(env: ChatLogEnv, ctx: Waiter | undefined, request: Reque
     .run()
     .catch((error) => console.error('chat log: save failed', String(error)));
   if (ctx) ctx.waitUntil(saving);
+  return saving;
 }
 
-// Copy a reply stream to the visitor while collecting its text, then log it when it ends.
-export function teeReply(stream: ReadableStream<string>, done: (reply: string) => void): ReadableStream<string> {
+// Copy a reply stream to the visitor while collecting its text, then log it when it ends
+// (or when the visitor leaves mid-reply). The save is registered with waitUntil right
+// away: registering it only once the stream has ended is too late, and Cloudflare drops it.
+export function teeReply(stream: ReadableStream<string>, ctx: Waiter | undefined, save: (reply: string) => Promise<unknown>): ReadableStream<string> {
   let reply = '';
+  let finish: (saved: Promise<unknown>) => void = () => {};
+  ctx?.waitUntil(new Promise<unknown>((resolve) => (finish = resolve)));
+  let finished = false;
+  const end = () => {
+    if (finished) return;
+    finished = true;
+    finish(save(reply));
+  };
   return stream.pipeThrough(
     new TransformStream<string, string>({
       transform(chunk, controller) {
         reply += chunk;
         controller.enqueue(chunk);
       },
-      flush() {
-        done(reply);
-      },
-    }),
+      flush: end,
+      cancel: end,
+    } as Transformer<string, string> & { cancel(): void }),
   );
 }
 
