@@ -1,26 +1,40 @@
-// Meadow: out at the left and right edges, where the dot grid fades away, the dots
-// near the pointer bloom into pressed flowers, stay a while, then close back into
-// dots and fade, so sweeping the edge leaves a short-lived meadow behind.
+// Meadow: the dot grid only covers an irregular oval around the page's content.
+// Past its wobbly edge the dots thin out and vanish, and out there, around the
+// pointer, they bloom into pressed flowers instead, stay a while, then close back
+// into buds and fade, so sweeping the outskirts leaves a short-lived meadow behind.
 //
-// Same flipbook technique as the ladybug: each species is one sprite strip of six
-// frames (tiny bud -> fully open), painted with ChatGPT from a pressed-flower reference.
-// Flowers sit exactly on the background dots (body::before in global.css), so they
-// read the same grid tokens. Self-contained: makes its own canvas, needs no markup.
+// While this runs it draws the dots itself (on a canvas, same grid tokens as the
+// CSS dots in global.css) and adds .meadow-on to <html>, which hides the CSS dots.
+// Touch screens and reduced motion keep the plain CSS grid.
+//
+// Flowers use the ladybug's flipbook technique: each species is one sprite strip of
+// six frames (tiny bud -> fully open), painted with ChatGPT from a pressed-flower
+// reference.
 (() => {
   if (!matchMedia('(hover: hover)').matches) return; // pointer devices only
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
-  const BASE = document.currentScript?.dataset.frames || '/meadow/';
-  const SPECIES = Number(document.currentScript?.dataset.species || 9);
+  const script = document.currentScript;
+  const BASE = script?.dataset.frames || '/meadow/';
+  const SPECIES = Number(script?.dataset.species || 9);
   const FRAMES = 6;
+
+  // the oval: content box + padding, stretched so its corners sit inside the oval
+  const PAD = 36; // px around the content box
+  const STRETCH = 1.18; // ellipse radius per half side; ~1.41 would clear the corners fully
+  const MAX_FILL = [0.45, 0.43]; // ...but the oval never spans more than 90% / 86% of the window,
+  // so the meadow wraps all the way round, top and bottom included
+  const WOBBLE = [0.07, 0.05, 0.035]; // size of the 3rd, 5th, 7th wave around the edge
+  const EDGE_SOFT = 0.16; // how far (as oval radius) the dots take to fade out past the edge
+  const MEADOW_DEPTH = 0.35; // flowers reach full size and density this far past the edge
+
   const REACH = 46; // px around the pointer in which dots may bloom
-  const EDGE_START = 0.5; // dot strength below which the meadow begins (1 = full dots)
-  const SIZE = [15, 26]; // px across a fully open flower: inner edge -> outer edge
+  const SIZE = [14, 26]; // px across an open flower: just past the edge -> deep outside
   const OPEN_MS = 75; // per frame while blooming
   const CLOSE_MS = 120; // per frame while closing
   const HOLD_MS = [1800, 4200]; // how long a flower stays open
-  const FADE_MS = 450; // the closed bud fading back into the grid
-  const MAX = 120; // flowers on screen at once
+  const FADE_MS = 450; // the closed bud fading away
+  const MAX = 140; // flowers on screen at once
   const SPAWN_PER_MOVE = 2; // at most this many new flowers per pointer event
 
   const sheets = Array.from({ length: SPECIES }, (_, i) => {
@@ -29,87 +43,142 @@
     return img;
   });
 
-  const canvas = document.createElement('canvas');
-  canvas.setAttribute('aria-hidden', 'true');
-  canvas.className = 'meadow';
-  Object.assign(canvas.style, {
-    position: 'fixed',
-    inset: '0',
-    width: '100%',
-    height: '100%',
-    pointerEvents: 'none',
-    zIndex: '-1', // with the dots, under everything else
-  });
-  document.body.appendChild(canvas);
-  const ctx = canvas.getContext('2d');
-
   const root = document.documentElement;
-  const css = getComputedStyle(root);
-  const px = (name, fallback) => parseFloat(css.getPropertyValue(name)) || fallback;
-  const pct = (name, fallback) => (parseFloat(css.getPropertyValue(name)) || fallback) / 100;
-  const gap = px('--dot-gap', 22);
-  const fadeX = pct('--dot-fade-x', 32);
+  const layer = (z) => {
+    const c = document.createElement('canvas');
+    c.setAttribute('aria-hidden', 'true');
+    c.className = 'meadow';
+    Object.assign(c.style, { position: 'fixed', inset: '0', width: '100%', height: '100%', pointerEvents: 'none', zIndex: z });
+    document.body.appendChild(c);
+    return c;
+  };
+  const dotCanvas = layer('-1');
+  const flowerCanvas = layer('-1'); // later in the DOM, so above the dots
+  const dctx = dotCanvas.getContext('2d');
+  const fctx = flowerCanvas.getContext('2d');
+  root.classList.add('meadow-on');
+
+  const css = () => getComputedStyle(root);
+  const gap = parseFloat(css().getPropertyValue('--dot-gap')) || 22;
+  const dotSize = parseFloat(css().getPropertyValue('--dot-size')) || 1;
+  const phase = [0, 0, 0].map(() => Math.random() * Math.PI * 2); // a new shape per visit
 
   let W = 0, H = 0, dpr = 1;
+  let oval = { cx: 0, cy: 0, rx: 1, ry: 1 };
+
+  function frameRect() {
+    const el = document.querySelector('[data-meadow-frame], #main .page') || document.getElementById('main');
+    const r = el ? el.getBoundingClientRect() : { left: W * 0.25, right: W * 0.75, top: 0, bottom: H };
+    // only the part on screen counts, so long pages keep an oval inside the window
+    const top = Math.max(r.top, 0), bottom = Math.min(r.bottom, H);
+    return { left: r.left, right: r.right, top: Math.min(top, bottom), bottom: Math.max(top, bottom) };
+  }
+
+  function measure() {
+    const r = frameRect();
+    oval = {
+      cx: (r.left + r.right) / 2,
+      cy: (r.top + r.bottom) / 2,
+      rx: Math.min(W * MAX_FILL[0], ((r.right - r.left) / 2 + PAD) * STRETCH),
+      ry: Math.min(H * MAX_FILL[1], Math.max(120, ((r.bottom - r.top) / 2 + PAD) * STRETCH)),
+    };
+  }
+
+  // 1 on the oval's edge, <1 inside, >1 outside; the edge wobbles with the angle
+  function reach(x, y) {
+    const dx = (x - oval.cx) / oval.rx, dy = (y - oval.cy) / oval.ry;
+    const a = Math.atan2(dy, dx);
+    const wobble = 1 + WOBBLE[0] * Math.sin(3 * a + phase[0]) + WOBBLE[1] * Math.sin(5 * a + phase[1]) + WOBBLE[2] * Math.sin(7 * a + phase[2]);
+    return Math.hypot(dx, dy) / wobble;
+  }
+
+  function drawDots() {
+    dctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    dctx.clearRect(0, 0, W, H);
+    dctx.fillStyle = css().getPropertyValue('--dot').trim() || '#c2c2b9';
+    // background-position: center put a dot at the middle of the window; keep that grid
+    const x0 = (W / 2) % gap, y0 = (H / 2) % gap;
+    for (let x = x0; x < W; x += gap) {
+      for (let y = y0; y < H; y += gap) {
+        const d = reach(x, y);
+        const a = d <= 1 ? 1 : 1 - (d - 1) / EDGE_SOFT;
+        if (a <= 0) continue;
+        dctx.globalAlpha = a;
+        dctx.beginPath();
+        dctx.arc(x, y, dotSize, 0, Math.PI * 2);
+        dctx.fill();
+      }
+    }
+    dctx.globalAlpha = 1;
+  }
+
   function resize() {
     dpr = Math.min(2, devicePixelRatio || 1);
     W = root.clientWidth;
     H = root.clientHeight;
-    canvas.width = Math.round(W * dpr);
-    canvas.height = Math.round(H * dpr);
+    for (const c of [dotCanvas, flowerCanvas]) {
+      c.width = Math.round(W * dpr);
+      c.height = Math.round(H * dpr);
+    }
+    measure();
+    drawDots();
   }
   resize();
   addEventListener('resize', resize);
+  addEventListener('load', resize); // fonts and images can move the content box
+  // long pages: the visible part of the content changes as you scroll
+  let scrollQueued = false;
+  addEventListener('scroll', () => {
+    if (scrollQueued) return;
+    scrollQueued = true;
+    requestAnimationFrame(() => { scrollQueued = false; measure(); drawDots(); });
+  }, { passive: true });
+  // day/night switch changes the dot colour
+  new MutationObserver(drawDots).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
 
-  // dot strength from the side mask: 0 at the window edge, 1 once fadeX in
-  const strength = (x) => Math.min(1, Math.min(x, W - x) / (fadeX * W));
-
+  // ---- flowers ---------------------------------------------------------------
   const flowers = new Map(); // "col,row" -> flower
   let raf = 0;
   const rand = (a, b) => a + Math.random() * (b - a);
 
-  addEventListener(
-    'pointermove',
-    (e) => {
-      if (e.pointerType === 'touch') return;
-      const x = e.clientX, y = e.clientY;
-      if (strength(x) > EDGE_START) return;
-      // background-position: center puts a dot at the middle of the window
-      const cx = W / 2, cy = H / 2;
-      const c0 = Math.ceil((x - REACH - cx) / gap), c1 = Math.floor((x + REACH - cx) / gap);
-      const r0 = Math.ceil((y - REACH - cy) / gap), r1 = Math.floor((y + REACH - cy) / gap);
-      const free = [];
-      for (let c = c0; c <= c1; c++) {
-        for (let r = r0; r <= r1; r++) {
-          const dx = cx + c * gap, dy = cy + r * gap;
-          if (Math.hypot(dx - x, dy - y) > REACH || flowers.has(c + ',' + r)) continue;
-          const edge = 1 - strength(dx) / EDGE_START; // 0 where the meadow starts, 1 at the edge
-          if (edge > 0) free.push({ c, r, x: dx, y: dy, edge });
-        }
+  addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'touch') return;
+    const x = e.clientX, y = e.clientY;
+    if (reach(x, y) < 0.9) return; // well inside the oval: nothing blooms
+    const x0 = (W / 2) % gap, y0 = (H / 2) % gap;
+    const c0 = Math.ceil((x - REACH - x0) / gap), c1 = Math.floor((x + REACH - x0) / gap);
+    const r0 = Math.ceil((y - REACH - y0) / gap), r1 = Math.floor((y + REACH - y0) / gap);
+    const free = [];
+    for (let c = c0; c <= c1; c++) {
+      for (let r = r0; r <= r1; r++) {
+        const dx = x0 + c * gap, dy = y0 + r * gap;
+        const key = c + ',' + r;
+        if (flowers.has(key) || Math.hypot(dx - x, dy - y) > REACH) continue;
+        const depth = Math.min(1, (reach(dx, dy) - 1) / MEADOW_DEPTH); // 0 at the edge -> 1 deep outside
+        if (depth > 0) free.push({ key, x: dx, y: dy, depth });
       }
-      let made = 0;
-      while (free.length && made < SPAWN_PER_MOVE && flowers.size < MAX) {
-        const spot = free.splice(Math.floor(Math.random() * free.length), 1)[0];
-        if (Math.random() > 0.25 + 0.6 * spot.edge) continue; // thinner toward the inner edge
-        flowers.set(spot.c + ',' + spot.r, {
-          x: spot.x,
-          y: spot.y,
-          sheet: sheets[Math.floor(Math.random() * sheets.length)],
-          size: SIZE[0] + (SIZE[1] - SIZE[0]) * spot.edge * rand(0.75, 1.1),
-          angle: rand(0, Math.PI * 2),
-          born: performance.now(),
-          hold: rand(...HOLD_MS),
-        });
-        made++;
-      }
-      if (made && !raf) raf = requestAnimationFrame(draw);
-    },
-    { passive: true },
-  );
+    }
+    let made = 0;
+    while (free.length && made < SPAWN_PER_MOVE && flowers.size < MAX) {
+      const s = free.splice(Math.floor(Math.random() * free.length), 1)[0];
+      if (Math.random() > 0.3 + 0.6 * s.depth) continue; // sparser near the edge
+      flowers.set(s.key, {
+        x: s.x,
+        y: s.y,
+        sheet: sheets[Math.floor(Math.random() * sheets.length)],
+        size: (SIZE[0] + (SIZE[1] - SIZE[0]) * s.depth) * rand(0.8, 1.1),
+        angle: rand(0, Math.PI * 2),
+        born: performance.now(),
+        hold: rand(...HOLD_MS),
+      });
+      made++;
+    }
+    if (made && !raf) raf = requestAnimationFrame(draw);
+  }, { passive: true });
 
-  // frame (0..5) and opacity for a flower's age
+  // frame (0..5) and opacity for a flower's age, or null once it is gone
   function look(f, now) {
-    const t = now - f.born;
+    const t = Math.max(0, now - f.born);
     const open = OPEN_MS * (FRAMES - 1);
     if (t < open) return [Math.floor(t / OPEN_MS), Math.min(1, t / 120)];
     if (t < open + f.hold) return [FRAMES - 1, 1];
@@ -122,24 +191,22 @@
 
   function draw(now) {
     raf = 0;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, W, H);
+    fctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    fctx.clearRect(0, 0, W, H);
     for (const [key, f] of flowers) {
       const l = look(f, now);
       if (!l) { flowers.delete(key); continue; }
       const s = f.sheet;
       if (!s.complete || !s.naturalWidth) continue;
       const fw = s.naturalWidth / FRAMES, fh = s.naturalHeight;
-      ctx.globalAlpha = l[1];
-      ctx.save();
-      ctx.translate(f.x, f.y);
-      ctx.rotate(f.angle);
-      ctx.drawImage(s, l[0] * fw, 0, fw, fh, -f.size / 2, -f.size / 2, f.size, f.size);
-      ctx.restore();
+      fctx.globalAlpha = l[1];
+      fctx.save();
+      fctx.translate(f.x, f.y);
+      fctx.rotate(f.angle);
+      fctx.drawImage(s, l[0] * fw, 0, fw, fh, -f.size / 2, -f.size / 2, f.size, f.size);
+      fctx.restore();
     }
-    ctx.globalAlpha = 1;
+    fctx.globalAlpha = 1;
     if (flowers.size) raf = requestAnimationFrame(draw);
   }
-
-  // the page scrolling does not move the fixed dot grid, so nothing to do on scroll
 })();

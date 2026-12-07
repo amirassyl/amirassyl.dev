@@ -227,6 +227,17 @@ body::before {
   mask-composite: intersect;
 }
 
+/* With a mouse, public/meadow.js draws the dots itself, inside an irregular oval
+   around the content (flowers bloom outside it), so the CSS grid steps aside. */
+.meadow-on body::before {
+  display: none;
+}
+@media print {
+  .meadow {
+    display: none;
+  }
+}
+
 h1,
 h2,
 h3 {
