@@ -5,9 +5,11 @@ interface Props {
   projects: CollectionEntry<'projects'>[];
   /** Titles only, for the one-screen home page. */
   compact?: boolean;
+  /** Entries that are not case studies, listed after the projects (e.g. the video page). */
+  extra?: { title: string; href: string; image?: string }[];
 }
 
-const { projects, compact = false } = Astro.props;
+const { projects, compact = false, extra = [] } = Astro.props;
 ---
 
 <ul class:list={['list', { compact }]}>
@@ -18,6 +20,15 @@ const { projects, compact = false } = Astro.props;
           {project.data.title}
         </a>
         {!compact && <p>{project.data.summary}</p>}
+      </li>
+    ))
+  }
+  {
+    extra.map((item) => (
+      <li data-preview={item.image}>
+        <a class="title-link" href={item.href}>
+          {item.title}
+        </a>
       </li>
     ))
   }

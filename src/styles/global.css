@@ -940,3 +940,24 @@ html.previewing .cursor-trail {
     filter: none;
   }
 }
+
+/* While the chat with Pixel Amir is open, the page behind it softens and dims a
+   touch. On the home page he stands in the text column's row, so only the column
+   steps back; elsewhere it is the whole main area. */
+.home .column,
+#main {
+  transition:
+    filter 0.3s ease,
+    opacity 0.3s ease;
+}
+html:has(.twin-inline .twin-bubble:not([hidden])) .home .column,
+html:has(.twin:not(.twin-inline) .twin-bubble:not([hidden])) #main {
+  filter: blur(1.5px);
+  opacity: 0.85;
+}
+@media (prefers-reduced-motion: reduce) {
+  html:has(.twin-inline .twin-bubble:not([hidden])) .home .column,
+  html:has(.twin:not(.twin-inline) .twin-bubble:not([hidden])) #main {
+    filter: none;
+  }
+}
