@@ -2,7 +2,8 @@
 // whole window but grows fainter the further a dot is from the middle. Outside the
 // oval's wobbly edge, around the pointer, the dots bloom into pressed flowers, stay
 // a while, then close back into buds and fade, so sweeping the outskirts leaves a
-// short-lived meadow behind. The cursor's own spring dots (trail.js) fade out just
+// short-lived meadow behind; linger out there and a slow melody plays, each note
+// opening a flower (sounds in sound.js). The cursor's own spring dots (trail.js) fade out just
 // before the edge, and flowers only start once they are gone.
 //
 // While this runs it draws the dots itself (on a canvas, same grid tokens as the
@@ -43,9 +44,6 @@
   const MAX = 140; // flowers on screen at once
   const SPAWN_PER_MOVE = 2; // at most this many new flowers per pointer event
 
-  // sound.js register per species (flower-1..9): gerbera, hydrangea, pansy, viola,
-  // larkspur, teal hydrangea, blue pansy, white daisy, pink daisy
-  const REGISTER = ['high', 'low', 'mid', 'mid', 'high', 'low', 'mid', 'high', 'high'];
   const sheets = Array.from({ length: SPECIES }, (_, i) => {
     const img = new Image();
     img.src = `${BASE}flower-${i + 1}.webp`;
@@ -154,48 +152,82 @@
   let raf = 0, outsideSince = 0;
   const rand = (a, b) => a + Math.random() * (b - a);
 
+  // free grid spots past the edge within `radius` of (x, y), with how deep out each is
+  function freeSpots(x, y, radius) {
+    const x0 = (W / 2) % gap, y0 = (H / 2) % gap;
+    const c0 = Math.ceil((x - radius - x0) / gap), c1 = Math.floor((x + radius - x0) / gap);
+    const r0 = Math.ceil((y - radius - y0) / gap), r1 = Math.floor((y + radius - y0) / gap);
+    const free = [];
+    for (let c = c0; c <= c1; c++) {
+      for (let r = r0; r <= r1; r++) {
+        const dx = x0 + c * gap, dy = y0 + r * gap;
+        const key = c + ',' + r;
+        if (flowers.has(key) || Math.hypot(dx - x, dy - y) > radius) continue;
+        const depth = Math.min(1, (reach(dx, dy) - 1) / MEADOW_DEPTH); // 0 at the edge -> 1 deep outside
+        if (depth > 0) free.push({ key, x: dx, y: dy, depth });
+      }
+    }
+    return free;
+  }
+
+  function plant(s) {
+    const kind = Math.floor(Math.random() * sheets.length);
+    flowers.set(s.key, {
+      x: s.x,
+      y: s.y,
+      sheet: sheets[kind],
+      size: (SIZE[0] + (SIZE[1] - SIZE[0]) * s.depth) * rand(0.8, 1.1),
+      angle: rand(0, Math.PI * 2),
+      born: performance.now(),
+      hold: rand(...HOLD_MS),
+    });
+    if (!raf) raf = requestAnimationFrame(draw);
+  }
+
+  const pointer = { x: 0, y: 0, inside: false };
   addEventListener('pointermove', (e) => {
     if (e.pointerType === 'touch') return;
     const x = e.clientX, y = e.clientY;
+    pointer.x = x; pointer.y = y; pointer.inside = true;
     // flowers wait until the cursor dots have faded: the pointer must have been past
     // their band for a moment
     if (window.meadow.trailStrength(x, y) > 0) { outsideSince = 0; return; }
     const now = performance.now();
     if (!outsideSince) outsideSince = now;
     if (now - outsideSince < TRAIL_GONE_MS) return;
-    const x0 = (W / 2) % gap, y0 = (H / 2) % gap;
-    const c0 = Math.ceil((x - REACH - x0) / gap), c1 = Math.floor((x + REACH - x0) / gap);
-    const r0 = Math.ceil((y - REACH - y0) / gap), r1 = Math.floor((y + REACH - y0) / gap);
-    const free = [];
-    for (let c = c0; c <= c1; c++) {
-      for (let r = r0; r <= r1; r++) {
-        const dx = x0 + c * gap, dy = y0 + r * gap;
-        const key = c + ',' + r;
-        if (flowers.has(key) || Math.hypot(dx - x, dy - y) > REACH) continue;
-        const depth = Math.min(1, (reach(dx, dy) - 1) / MEADOW_DEPTH); // 0 at the edge -> 1 deep outside
-        if (depth > 0) free.push({ key, x: dx, y: dy, depth });
-      }
-    }
+    const free = freeSpots(x, y, REACH);
     let made = 0;
     while (free.length && made < SPAWN_PER_MOVE && flowers.size < MAX) {
       const s = free.splice(Math.floor(Math.random() * free.length), 1)[0];
       if (Math.random() > 0.3 + 0.6 * s.depth) continue; // sparser near the edge
-      const kind = Math.floor(Math.random() * sheets.length);
-      window.sound?.bloom?.(REGISTER[kind] || 'mid', s.depth);
-      flowers.set(s.key, {
-        x: s.x,
-        y: s.y,
-        kind,
-        sheet: sheets[kind],
-        size: (SIZE[0] + (SIZE[1] - SIZE[0]) * s.depth) * rand(0.8, 1.1),
-        angle: rand(0, Math.PI * 2),
-        born: performance.now(),
-        hold: rand(...HOLD_MS),
-      });
+      window.sound?.shimmer?.(s.depth, melodyStep > 0); // softer while the melody plays
+      plant(s);
       made++;
     }
-    if (made && !raf) raf = requestAnimationFrame(draw);
   }, { passive: true });
+  root.addEventListener('pointerleave', () => { pointer.inside = false; outsideSince = 0; });
+
+  // ---- melody ------------------------------------------------------------------
+  // Linger out in the meadow (still or moving) and a slow melody starts; each note
+  // opens a flower beside the cursor. Head back toward the content and it stops, to
+  // start from the top next time. sound.js holds the notes and says when the next is due.
+  const MELODY_AFTER = 3500; // ms in the meadow before the melody starts
+  let melodyStep = 0, melodyTimer = 0;
+  function melodyTick() {
+    melodyTimer = 0;
+    const lingering = pointer.inside && outsideSince && performance.now() - outsideSince >= MELODY_AFTER;
+    if (!lingering || root.dataset.sound !== 'on' || document.hidden) { melodyStep = 0; return; }
+    const next = window.sound?.melody?.(melodyStep) ?? 1;
+    melodyStep++;
+    const spot = freeSpots(pointer.x, pointer.y, REACH + 10);
+    if (spot.length && flowers.size < MAX) plant(spot[Math.floor(Math.random() * spot.length)]);
+    melodyTimer = setTimeout(melodyTick, next * 1000);
+  }
+  setInterval(() => {
+    if (melodyTimer) return;
+    if (pointer.inside && outsideSince && performance.now() - outsideSince >= MELODY_AFTER) melodyTick();
+    else melodyStep = 0;
+  }, 250);
 
   // frame (0..5) and opacity for a flower's age, or null once it is gone
   function look(f, now) {
@@ -217,10 +249,6 @@
     for (const [key, f] of flowers) {
       const l = look(f, now);
       if (!l) { flowers.delete(key); continue; }
-      if (!f.closing && now - f.born > OPEN_MS * (FRAMES - 1) + f.hold) {
-        f.closing = true;
-        window.sound?.unbloom?.();
-      }
       const s = f.sheet;
       if (!s.complete || !s.naturalWidth) continue;
       const fw = s.naturalWidth / FRAMES, fh = s.naturalHeight;

@@ -7,7 +7,8 @@
 // Voices: Pixel Amir is bubble pops (talk, open, reply, error); the chat's own UI and
 // the day/night switch are foley (dots, send, close, dark, light); the dots
 // gathering into the portrait are a smooth "glass" whoosh. The name ripple is silent on purpose.
-// The flower meadow plucks a soft note with a papery crinkle for each bloom (window.sound.bloom).
+// The flower meadow shimmers: each bloom swells a soft note of one dreamy chord (window.sound.shimmer),
+// and lingering out there plays a slow melody in the same voice (window.sound.melody).
 (() => {
   const KEY = 'sound';
   const VOLUME = 0.7;
@@ -276,36 +277,114 @@
     noise({ dur: 0.012, peak: 0.02, f: f * 8, q: 3 }); // thumb on metal
   }
 
-  // The flower meadow (meadow.js): each flower that opens is a tiny kalimba pluck on
-  // Pixel Amir's pentatonic scale with a dry papery crinkle on top, like a pressed
-  // petal unfolding; a closing flower is only a fainter crinkle. Each species keeps
-  // its own register (meadow.js passes it): hydrangeas low, pansies in the middle,
-  // daisies high. Rate-limited so a fast sweep is a soft sparkle, never a clatter.
-  const BLOOM = {
-    gap: 55, // ms between two bloom sounds at most
-    closeGap: 140, // ms between two closing crinkles at most
-    peak: 0.045, // pluck volume (the home list plucks are 0.1)
-    paper: 0.018, // crinkle volume on a bloom
-    registers: { low: -5, mid: 0, high: 5 }, // scale steps added per register
+  // The flower meadow (meadow.js), "Shimmer": each flower that opens swells a soft sine
+  // note of one dreamy chord (C lydian) with a faint octave and a slight vibrato, in a
+  // long soft reverb, so overlapping blooms melt into a flowing shimmer. Nothing has a
+  // sharp start, and every note belongs to the chord, so nothing can clash.
+  // Linger out in the meadow and a slow melody (MELODY) plays in the same voice.
+  const CHORD = [261.63, 329.63, 392.0, 493.88, 587.33, 739.99]; // C E G B D F#
+  const SHIMMER = {
+    gap: 90, // ms between two shimmer notes at most
+    voices: 10, // notes sounding at once at most
+    peak: [0.009, 0.016], // volume: just past the edge -> deep in the meadow (quiet on purpose)
+    attack: 0.7, // s to swell in
+    release: 3.4, // s to fade out
+    wet: 0.65, // share sent to the reverb
   };
-  function bloom(register = 'mid', depth = 0.5) {
-    if (!ready() || since('bloom') < BLOOM.gap) return;
-    lastPlayed.bloom = performance.now();
-    const step = (BLOOM.registers[register] ?? 0) + Math.floor(Math.random() * 5);
-    const octave = Math.floor(step / 5);
-    const f = 392 * semi(PENTATONIC[((step % 5) + 5) % 5] + 12 * octave); // around G4
-    const peak = BLOOM.peak * (0.6 + 0.4 * depth); // fuller flowers further out sound fuller
-    tone({ f, dur: 0.22, peak, attack: 0.003, lp: 2600, wet: 0.18 });
-    tone({ f: f * 3.01, dur: 0.04, peak: peak * 0.22, attack: 0.002 }); // the tine's bright onset
-    noise({ dur: 0.07, peak: BLOOM.paper, type: 'highpass', f: 3800, q: 0.6, bumps: 3 }); // paper
-  }
-  function unbloom() {
-    if (!ready() || since('unbloom') < BLOOM.closeGap) return;
-    lastPlayed.unbloom = performance.now();
-    noise({ dur: 0.09, peak: BLOOM.paper * 0.45, type: 'highpass', f: 3200, q: 0.6, bumps: 2 });
+  // An original phrase on the same chord: [note, beats]; one beat is MELODY_BEAT seconds.
+  const N = { E4: 329.63, Fs4: 369.99, G4: 392.0, A4: 440.0, B4: 493.88, C5: 523.25, D5: 587.33, E5: 659.25, Fs5: 739.99, G5: 783.99 };
+  const MELODY = [
+    [N.E5, 1], [N.D5, 1], [N.B4, 1], [N.G4, 2],
+    [N.A4, 1], [N.B4, 1], [N.Fs5, 2], [N.E5, 2],
+    [N.D5, 1], [N.B4, 1], [N.C5, 1], [N.G4, 2],
+    [N.E4, 1], [N.Fs4, 1], [N.G4, 1], [N.B4, 3],
+    [N.G5, 1], [N.Fs5, 1], [N.D5, 1], [N.E5, 2],
+    [N.C5, 1], [N.B4, 1], [N.A4, 1], [N.B4, 1], [N.G4, 4],
+  ];
+  const MELODY_BEAT = 0.46; // s
+  const MELODY_PEAK = 0.017;
+
+  let reverb = null;
+  function reverbBus() {
+    if (reverb) return reverb;
+    // a soft 4.5 s hall, made from decaying noise
+    const len = Math.floor(ctx.sampleRate * 4.5);
+    const buf = ctx.createBuffer(2, len, ctx.sampleRate);
+    for (let c = 0; c < 2; c++) {
+      const d = buf.getChannelData(c);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2);
+    }
+    reverb = ctx.createConvolver();
+    reverb.buffer = buf;
+    const back = ctx.createGain();
+    back.gain.value = 0.9;
+    reverb.connect(back);
+    back.connect(master);
+    return reverb;
   }
 
-  window.sound = { play, talk, entry, bloom, unbloom };
+  let sounding = 0;
+  function shimmerNote(f, peak, { attack = SHIMMER.attack, release = SHIMMER.release, pan = 0 } = {}) {
+    if (sounding >= SHIMMER.voices) return;
+    sounding++;
+    const t = ctx.currentTime + 0.01;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(peak, t + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + attack + release);
+    const end = t + attack + release + 0.1;
+    for (const [mult, level] of [[1, 1], [2, 0.25]]) {
+      const osc = ctx.createOscillator();
+      osc.frequency.value = f * mult;
+      const vib = ctx.createOscillator();
+      vib.frequency.value = 4 + Math.random() * 1.5;
+      const depth = ctx.createGain();
+      depth.gain.value = f * mult * 0.003;
+      vib.connect(depth);
+      depth.connect(osc.frequency);
+      const lv = ctx.createGain();
+      lv.gain.value = level;
+      osc.connect(lv);
+      lv.connect(g);
+      osc.start(t);
+      vib.start(t);
+      osc.stop(end);
+      vib.stop(end);
+      if (mult === 1) osc.onended = () => sounding--;
+    }
+    const panner = ctx.createStereoPanner();
+    panner.pan.value = pan;
+    g.connect(panner);
+    const dryPart = ctx.createGain();
+    dryPart.gain.value = 1 - SHIMMER.wet;
+    const wetPart = ctx.createGain();
+    wetPart.gain.value = SHIMMER.wet;
+    panner.connect(dryPart);
+    dryPart.connect(master);
+    panner.connect(wetPart);
+    wetPart.connect(reverbBus());
+  }
+
+  // one bloom: a random chord note (an octave up 40% of the time); `soft` halves it
+  function shimmer(depth = 0.5, soft = false) {
+    if (!ready() || since('shimmer') < SHIMMER.gap) return;
+    lastPlayed.shimmer = performance.now();
+    const f = CHORD[Math.floor(Math.random() * CHORD.length)] * (Math.random() < 0.4 ? 2 : 1);
+    const peak = (SHIMMER.peak[0] + (SHIMMER.peak[1] - SHIMMER.peak[0]) * depth) * (soft ? 0.5 : 1);
+    shimmerNote(f, peak, { pan: Math.random() - 0.5 });
+  }
+
+  // the melody's note `step` (wraps around); returns seconds until the next note
+  function melody(step) {
+    const [f, beats] = MELODY[((step % MELODY.length) + MELODY.length) % MELODY.length];
+    const gap = beats * MELODY_BEAT + (step % MELODY.length === MELODY.length - 1 ? 2.5 : 0); // rest before it repeats
+    if (!ready()) return gap;
+    const hold = Math.min(1.2, beats * MELODY_BEAT * 0.8);
+    shimmerNote(f, MELODY_PEAK, { attack: 0.18, release: 2.2 + hold, pan: Math.sin(step * 0.7) * 0.35 });
+    return gap;
+  }
+
+  window.sound = { play, talk, entry, shimmer, melody };
 
   // The speaker button in the corner.
   function paint() {
