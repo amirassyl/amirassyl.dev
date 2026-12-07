@@ -3,8 +3,8 @@
 // oval's wobbly edge, around the pointer, the dots bloom into pressed flowers, stay
 // a while, then close back into buds and fade, so sweeping the outskirts leaves a
 // short-lived meadow behind; linger out there and a slow melody plays, each note
-// opening a flower (sounds in sound.js). The cursor's own spring dots (trail.js) fade out just
-// before the edge, and flowers only start once they are gone.
+// opening a flower (sounds in sound.js). Inside the oval tiny cursor flowers sprout instead,
+// and the two blend into each other across a wide band around the edge (BLEND).
 //
 // While this runs it draws the dots itself (on a canvas, same grid tokens as the
 // CSS dots in global.css) and adds .meadow-on to <html>, which hides the CSS dots.
@@ -35,8 +35,11 @@
   const DOT_FULL = 0.5; // dots are at full strength up to this far out (1 = the oval's edge)
   const DOT_FAINT = 1.7; // ...and fade to their faintest this far out
   const DOT_MIN = 0.12; // the faintest a dot gets, at the window's corners
-  const TRAIL_BAND = [0.8, 0.97]; // cursor dots fade out between these distances
-  const TRAIL_GONE_MS = 250; // the cursor dots' fade (trail.js FADE_SPEED 10/s) before flowers start
+  const TRAIL_BAND = [0.8, 0.97]; // trail.js's place emoji and name photo fade out between these distances
+  // Cursor flowers (sprouts) hand over to the meadow gradually across this band of the
+  // oval, so there is no line: sprouts thin out as meadow flowers grow in, and meadow
+  // flowers start out sprout-like (small, close to the cursor, quick) and fill out deeper.
+  const BLEND = [0.78, 1.35]; // reach where the meadow starts -> where it is at full strength
   const MEADOW_DEPTH = 0.35; // flowers reach full size and density this far past the edge
 
   const REACH = 46; // px around the pointer in which dots may bloom
@@ -164,7 +167,14 @@
   let raf = 0, outsideSince = 0;
   const rand = (a, b) => a + Math.random() * (b - a);
 
-  // free grid spots past the edge within `radius` of (x, y), with how deep out each is
+  // 0 = only sprouts, 1 = full meadow; smoothstep across BLEND
+  function meadowWeight(x, y) {
+    const t = Math.min(1, Math.max(0, (reach(x, y) - BLEND[0]) / (BLEND[1] - BLEND[0])));
+    return t * t * (3 - 2 * t);
+  }
+  const lerp = (a, b, t) => a + (b - a) * t;
+
+  // free grid spots in the meadow band within `radius` of (x, y), with how deep in each is
   function freeSpots(x, y, radius) {
     const x0 = (W / 2) % gap, y0 = (H / 2) % gap;
     const c0 = Math.ceil((x - radius - x0) / gap), c1 = Math.floor((x + radius - x0) / gap);
@@ -175,8 +185,8 @@
         const dx = x0 + c * gap, dy = y0 + r * gap;
         const key = c + ',' + r;
         if (flowers.has(key) || Math.hypot(dx - x, dy - y) > radius) continue;
-        const depth = Math.min(1, (reach(dx, dy) - 1) / MEADOW_DEPTH); // 0 at the edge -> 1 deep outside
-        if (depth > 0) free.push({ key, x: dx, y: dy, depth });
+        const depth = meadowWeight(dx, dy); // 0 where the meadow starts -> 1 deep outside
+        if (depth > 0.02) free.push({ key, x: dx, y: dy, depth });
       }
     }
     return free;
@@ -191,7 +201,13 @@
       size: (SIZE[0] + (SIZE[1] - SIZE[0]) * s.depth) * rand(0.8, 1.1),
       angle: rand(0, Math.PI * 2),
       born: performance.now(),
-      hold: rand(...HOLD_MS),
+      // near the inner side of the band they live like sprouts, deeper out like the meadow
+      hold: lerp(rand(...SPROUT_TIMES.hold), rand(...HOLD_MS), s.depth),
+      times: {
+        open: lerp(SPROUT_TIMES.open, OPEN_MS, s.depth),
+        close: lerp(SPROUT_TIMES.close, CLOSE_MS, s.depth),
+        fade: lerp(SPROUT_TIMES.fade, FADE_MS, s.depth),
+      },
     });
     if (!raf) raf = requestAnimationFrame(draw);
   }
@@ -206,7 +222,8 @@
     if (!lastSprout) { lastSprout = { x, y }; return; }
     if (Math.hypot(x - lastSprout.x, y - lastSprout.y) < SPROUT_SPACING) return;
     lastSprout = { x, y };
-    if (Math.random() < SPROUT_SKIP || sprouts.length >= SPROUT_MAX) return;
+    // fewer and fewer sprouts as the meadow takes over
+    if (Math.random() < SPROUT_SKIP || Math.random() < meadowWeight(x, y) || sprouts.length >= SPROUT_MAX) return;
     const sx = x + rand(-SPROUT_JITTER, SPROUT_JITTER), sy = y + rand(-SPROUT_JITTER, SPROUT_JITTER);
     sprouts.push({
       x: sx,
@@ -216,7 +233,6 @@
       angle: rand(0, Math.PI * 2),
       born: performance.now(),
       hold: rand(...SPROUT_TIMES.hold),
-      strength: window.meadow.trailStrength(sx, sy), // fainter as they near the meadow's edge
     });
     if (!raf) raf = requestAnimationFrame(draw);
   }
@@ -228,18 +244,19 @@
     if (e.pointerType === 'touch') return;
     const x = e.clientX, y = e.clientY;
     pointer.x = x; pointer.y = y; pointer.inside = true;
-    // flowers wait until the cursor dots have faded: the pointer must have been past
-    // their band for a moment
-    if (window.meadow.trailStrength(x, y) > 0) { outsideSince = 0; sprout(x, y, e); return; }
-    lastSprout = null;
-    const now = performance.now();
-    if (!outsideSince) outsideSince = now;
-    if (now - outsideSince < TRAIL_GONE_MS) return;
-    const free = freeSpots(x, y, REACH);
+    const m = meadowWeight(x, y);
+    // the melody counts time spent past the oval's edge
+    if (reach(x, y) < 1) outsideSince = 0;
+    else if (!outsideSince) outsideSince = performance.now();
+    if (m < 1) sprout(x, y, e);
+    else lastSprout = null;
+    if (m <= 0) return;
+    // the meadow's reach around the cursor widens from sprout-close to full
+    const free = freeSpots(x, y, lerp(14, REACH, m));
     let made = 0;
     while (free.length && made < SPAWN_PER_MOVE && flowers.size < MAX) {
       const s = free.splice(Math.floor(Math.random() * free.length), 1)[0];
-      if (Math.random() > 0.3 + 0.6 * s.depth) continue; // sparser near the edge
+      if (Math.random() > 0.9 * Math.pow(s.depth, 1.4)) continue; // sparse where the meadow starts
       window.sound?.shimmer?.(s.depth, melodyStep > 0, flowers.size); // softer while the melody plays
       plant(s);
       made++;
@@ -300,14 +317,14 @@
     fctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     fctx.clearRect(0, 0, W, H);
     for (const [key, f] of flowers) {
-      const l = look(f, now);
+      const l = look(f, now, f.times);
       if (!l) { flowers.delete(key); continue; }
       paint(f, l);
     }
     for (let i = sprouts.length - 1; i >= 0; i--) {
       const l = look(sprouts[i], now, SPROUT_TIMES);
       if (!l) { sprouts.splice(i, 1); continue; }
-      paint(sprouts[i], l, sprouts[i].strength);
+      paint(sprouts[i], l);
     }
     fctx.globalAlpha = 1;
     if (flowers.size || sprouts.length) raf = requestAnimationFrame(draw);
