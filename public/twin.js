@@ -251,9 +251,23 @@
 
   // His replies can carry links (the booking page, email, LinkedIn): turn them into real
   // links, built as elements so nothing from the reply is ever read as HTML.
+  // He writes them as [label](address), so a visitor sees "book a call", not the address.
+  const LABELLED = /\[([^\]\n]+)\]\(((?:https?:\/\/|mailto:)[^\s)]+)\)/g;
+  // While a labelled link is still arriving, its label shows and its address stays hidden.
+  const ARRIVING = /\[([^\]\n]*)(?:\]\([^)\s]*)?$/;
   const LINK = /(https?:\/\/[\w\-./?=&%#:~+@]+|[\w.+-]+@[\w-]+(?:\.[\w-]+)+)/g; // plain URL characters only, so a trailing emoji stays outside
-  function setText(element, text) {
-    element.replaceChildren();
+  function makeLink(href, label) {
+    const link = document.createElement('a');
+    link.href = href;
+    link.textContent = label;
+    if (href.startsWith('http')) {
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+    }
+    return link;
+  }
+  // Bare addresses inside plain text still become links, showing the address itself.
+  function appendPlain(element, text) {
     for (const part of text.split(LINK)) {
       if (!part) continue;
       if (!LINK.test(part)) {
@@ -262,17 +276,35 @@
       }
       LINK.lastIndex = 0;
       const [, address, trailing] = part.match(/^(.*?)([.,!?)…]*)$/u);
-      const link = document.createElement('a');
-      link.href = address.includes('@') && !address.startsWith('http') ? `mailto:${address}` : address;
-      link.textContent = address;
-      if (address.startsWith('http')) {
-        link.target = '_blank';
-        link.rel = 'noopener noreferrer';
-      }
-      element.append(link, trailing);
+      const mail = address.includes('@') && !address.startsWith('http');
+      element.append(makeLink(mail ? `mailto:${address}` : address, address), trailing);
     }
     LINK.lastIndex = 0;
   }
+  function setText(element, text) {
+    element.replaceChildren();
+    let rest = text;
+    let pending = '';
+    const arriving = rest.match(ARRIVING);
+    if (arriving) {
+      pending = arriving[1];
+      rest = rest.slice(0, arriving.index);
+    }
+    let last = 0;
+    for (const match of rest.matchAll(LABELLED)) {
+      appendPlain(element, rest.slice(last, match.index));
+      element.append(makeLink(match[2], match[1]));
+      last = match.index + match[0].length;
+    }
+    appendPlain(element, rest.slice(last));
+    if (pending) {
+      const label = document.createElement('a');
+      label.textContent = pending;
+      element.append(label);
+    }
+  }
+  // How far the typing has to jump so a link's hidden address is never typed out letter by letter.
+  const HIDDEN_TAIL = /\]\([^)\s]*$/;
 
   function say(text, from) {
     const line = document.createElement('p');
@@ -341,6 +373,8 @@
         const chars = characters(received);
         if (shown < chars.length) {
           shown++;
+          // Inside a link's address: skip ahead to its end, since none of it shows.
+          while (shown < chars.length && HIDDEN_TAIL.test(chars.slice(0, shown).join(''))) shown++;
           show(chars.slice(0, shown).join(''));
           window.sound?.talk(chars[shown - 1]);
           await wait(22);
