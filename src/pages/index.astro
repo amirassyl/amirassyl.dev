@@ -115,6 +115,16 @@ const hasVideos = videos.length > 0;
     background: var(--bg);
     color: var(--text);
   }
+  .twin-hi {
+    transition: opacity 0.18s ease;
+  }
+  .twin-hi:global(.is-swapping) {
+    opacity: 0;
+  }
+  /* While it reminds them that sound is off, a tap on it turns sound on. */
+  .twin-hi:global(.is-sound) {
+    cursor: pointer;
+  }
   /* The hint gives way to the chat once it is open. */
   .twin-slot:has(.twin-bubble:not([hidden])) .twin-hi {
     visibility: hidden;
