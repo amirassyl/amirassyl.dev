@@ -13,6 +13,10 @@
 // Flowers use the ladybug's flipbook technique: each species is one sprite strip of
 // six frames (tiny bud -> fully open), painted with ChatGPT from a pressed-flower
 // reference.
+//
+// Inside the oval the same flowers stand in for the old cursor dots: as the pointer
+// moves, a few tiny ones sprout under its path (no spring, they stay where they grew),
+// open, and are gone within a second. Small, sparse and silent.
 (() => {
   if (!matchMedia('(hover: hover)').matches) return; // pointer devices only
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -43,6 +47,14 @@
   const FADE_MS = 450; // the closed bud fading away
   const MAX = 140; // flowers on screen at once
   const SPAWN_PER_MOVE = 2; // at most this many new flowers per pointer event
+
+  // cursor flowers inside the oval (they replace trail.js's dots)
+  const SPROUT_SPACING = 30; // px the pointer travels between two sprouts
+  const SPROUT_SKIP = 0.35; // chance a due sprout is skipped, so the path stays sparse
+  const SPROUT_JITTER = 7; // px a sprout may sit off the cursor's exact path
+  const SPROUT_SIZE = [8, 12]; // px across when open
+  const SPROUT_TIMES = { open: 45, hold: [120, 320], close: 60, fade: 220 }; // ms
+  const SPROUT_MAX = 24;
 
   const sheets = Array.from({ length: SPECIES }, (_, i) => {
     const img = new Image();
@@ -184,6 +196,33 @@
     if (!raf) raf = requestAnimationFrame(draw);
   }
 
+  const sprouts = []; // cursor flowers inside the oval, separate so they never count toward the sound
+  let lastSprout = null, pressed = false;
+  function sprout(x, y, e) {
+    if (pressed) { lastSprout = null; return; }
+    // stay out of media, dialogs, Pixel Amir, and the place names / name that trail.js decorates
+    const t = e.target instanceof Element ? e.target : null;
+    if (t && t.closest('.frame, dialog, .twin, [data-place], [data-me]')) { lastSprout = null; return; }
+    if (!lastSprout) { lastSprout = { x, y }; return; }
+    if (Math.hypot(x - lastSprout.x, y - lastSprout.y) < SPROUT_SPACING) return;
+    lastSprout = { x, y };
+    if (Math.random() < SPROUT_SKIP || sprouts.length >= SPROUT_MAX) return;
+    const sx = x + rand(-SPROUT_JITTER, SPROUT_JITTER), sy = y + rand(-SPROUT_JITTER, SPROUT_JITTER);
+    sprouts.push({
+      x: sx,
+      y: sy,
+      sheet: sheets[Math.floor(Math.random() * sheets.length)],
+      size: rand(...SPROUT_SIZE),
+      angle: rand(0, Math.PI * 2),
+      born: performance.now(),
+      hold: rand(...SPROUT_TIMES.hold),
+      strength: window.meadow.trailStrength(sx, sy), // fainter as they near the meadow's edge
+    });
+    if (!raf) raf = requestAnimationFrame(draw);
+  }
+  addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse' && e.button === 0) pressed = true; });
+  for (const ev of ['pointerup', 'pointercancel', 'blur']) addEventListener(ev, () => { pressed = false; });
+
   const pointer = { x: 0, y: 0, inside: false };
   addEventListener('pointermove', (e) => {
     if (e.pointerType === 'touch') return;
@@ -191,7 +230,8 @@
     pointer.x = x; pointer.y = y; pointer.inside = true;
     // flowers wait until the cursor dots have faded: the pointer must have been past
     // their band for a moment
-    if (window.meadow.trailStrength(x, y) > 0) { outsideSince = 0; return; }
+    if (window.meadow.trailStrength(x, y) > 0) { outsideSince = 0; sprout(x, y, e); return; }
+    lastSprout = null;
     const now = performance.now();
     if (!outsideSince) outsideSince = now;
     if (now - outsideSince < TRAIL_GONE_MS) return;
@@ -205,7 +245,7 @@
       made++;
     }
   }, { passive: true });
-  root.addEventListener('pointerleave', () => { pointer.inside = false; outsideSince = 0; });
+  root.addEventListener('pointerleave', () => { pointer.inside = false; outsideSince = 0; lastSprout = null; });
 
   // ---- melody ------------------------------------------------------------------
   // Linger out in the meadow (still or moving) and a slow melody starts; each note
@@ -230,16 +270,29 @@
   }, 250);
 
   // frame (0..5) and opacity for a flower's age, or null once it is gone
-  function look(f, now) {
+  const MEADOW_TIMES = { open: OPEN_MS, close: CLOSE_MS, fade: FADE_MS };
+  function look(f, now, times = MEADOW_TIMES) {
     const t = Math.max(0, now - f.born);
-    const open = OPEN_MS * (FRAMES - 1);
-    if (t < open) return [Math.floor(t / OPEN_MS), Math.min(1, t / 120)];
+    const open = times.open * (FRAMES - 1);
+    if (t < open) return [Math.floor(t / times.open), Math.min(1, t / 120)];
     if (t < open + f.hold) return [FRAMES - 1, 1];
     const c = t - open - f.hold;
-    const close = CLOSE_MS * (FRAMES - 1);
-    if (c < close) return [FRAMES - 1 - Math.floor(c / CLOSE_MS), 1];
+    const close = times.close * (FRAMES - 1);
+    if (c < close) return [FRAMES - 1 - Math.floor(c / times.close), 1];
     const fade = c - close;
-    return fade < FADE_MS ? [0, 1 - fade / FADE_MS] : null;
+    return fade < times.fade ? [0, 1 - fade / times.fade] : null;
+  }
+
+  function paint(f, l, alpha = 1) {
+    const s = f.sheet;
+    if (!s.complete || !s.naturalWidth) return;
+    const fw = s.naturalWidth / FRAMES, fh = s.naturalHeight;
+    fctx.globalAlpha = l[1] * alpha;
+    fctx.save();
+    fctx.translate(f.x, f.y);
+    fctx.rotate(f.angle);
+    fctx.drawImage(s, l[0] * fw, 0, fw, fh, -f.size / 2, -f.size / 2, f.size, f.size);
+    fctx.restore();
   }
 
   function draw(now) {
@@ -249,17 +302,14 @@
     for (const [key, f] of flowers) {
       const l = look(f, now);
       if (!l) { flowers.delete(key); continue; }
-      const s = f.sheet;
-      if (!s.complete || !s.naturalWidth) continue;
-      const fw = s.naturalWidth / FRAMES, fh = s.naturalHeight;
-      fctx.globalAlpha = l[1];
-      fctx.save();
-      fctx.translate(f.x, f.y);
-      fctx.rotate(f.angle);
-      fctx.drawImage(s, l[0] * fw, 0, fw, fh, -f.size / 2, -f.size / 2, f.size, f.size);
-      fctx.restore();
+      paint(f, l);
+    }
+    for (let i = sprouts.length - 1; i >= 0; i--) {
+      const l = look(sprouts[i], now, SPROUT_TIMES);
+      if (!l) { sprouts.splice(i, 1); continue; }
+      paint(sprouts[i], l, sprouts[i].strength);
     }
     fctx.globalAlpha = 1;
-    if (flowers.size) raf = requestAnimationFrame(draw);
+    if (flowers.size || sprouts.length) raf = requestAnimationFrame(draw);
   }
 })();

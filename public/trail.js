@@ -25,6 +25,10 @@
   const TEXT_OPACITY = 0.45; // dot strength while the pointer is over text (1 = no change)
   const TEXT_MARGIN = 6; // px around a letter that still counts as being over text
   const FADE_SPEED = 10; // how fast the dots appear and disappear, per second
+  // The plain dots are off: where meadow.js runs, small flowers sprout under the cursor
+  // instead. The dots still carry the place emoji and the name photo, which grow out of
+  // them. Without meadow.js (it needs a pointer and motion too) the dots stay on.
+  const PLAIN_DOTS = () => !document.documentElement.classList.contains('meadow-on');
 
   // Over a place name (an element with data-place) the dots turn into that place's emoji.
   // `colors` is the fallback where the emoji cannot be drawn in colour: Windows shows
@@ -277,13 +281,16 @@
     ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
     ctx.globalAlpha = opacity;
     const asEmoji = morph > 0 && shownPlace && shownPlace.asEmoji;
+    const plainDots = PLAIN_DOTS();
     dots.forEach((dot, i) => {
       // Over a place name only a few dots stay. Their plain shape shrinks away as
       // the emoji grows in its place; the others simply shrink out of sight. Where
       // emoji cannot be drawn, the few that stay keep their shape and take the place's colour.
       const stays = kept.has(i);
       // Over the name every plain dot shrinks away, leaving only the photo.
-      const dotScale = (asEmoji || !stays ? 1 - morph : 1) * (1 - face);
+      let dotScale = (asEmoji || !stays ? 1 - morph : 1) * (1 - face);
+      // With the plain dots off, only the few that turn into a place's colours appear, growing in.
+      if (!plainDots) dotScale = stays && !asEmoji ? dotScale * morph : 0;
       if (dotScale > 0.02) {
         const recolour = stays && morph > 0.5 && shownPlace && !shownPlace.asEmoji;
         ctx.fillStyle = recolour ? shownPlace.colors[i % shownPlace.colors.length] : dot.color;
