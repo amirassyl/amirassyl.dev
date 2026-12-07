@@ -11,7 +11,7 @@ const { projects } = Astro.props;
 <ul class="list">
   {
     projects.map((project) => (
-      <li>
+      <li data-preview={project.data.image}>
         <a class="title-link" href={`/projects/${project.id}/`}>
           {project.data.title}
         </a>

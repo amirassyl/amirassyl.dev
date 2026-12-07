@@ -14,6 +14,9 @@ const projects = defineCollection({
     stack: z.array(z.string()),
     repo: z.url().optional(),
     demo: z.url().optional(),
+    // Screenshot or figure in public/projects/, shown on the project page and as the hover preview on the home page.
+    image: z.string().optional(),
+    imageAlt: z.string().optional(),
     order: z.number(),
     featured: z.boolean().default(false),
   }),

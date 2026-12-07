@@ -5,7 +5,9 @@ context: Minerva formal analysis course
 period: Spring 2026
 stack: [Python, NumPy, Matplotlib, Jupyter]
 repo: https://github.com/amirassyl/sir-epidemic-simulation
-order: 3
+image: /projects/sir-epidemic-simulation.jpg
+imageAlt: "SIR curves for Karaganda over 250 days"
+order: 4
 featured: true
 ---
 

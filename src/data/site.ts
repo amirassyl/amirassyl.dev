@@ -26,8 +26,25 @@ export interface Role {
 
 export const experience: Role[] = [
   {
+    org: '180 Degrees Consulting Minerva × IPM',
+    role: 'Software Engineering Consultant',
+    period: 'Oct 2026 – Present',
+    points: [
+      'Refactoring a production analytics dashboard (Python, FastAPI, TiDB, Google Cloud Run) that syncs daily client data and computes ~30 monthly SQL metrics for staff and grant reports.',
+      "Redesigning the dashboard's information architecture in Figma, consolidating 11 tabs into 4 task-based views, and improving the accuracy of the staff-facing AI chatbot.",
+    ],
+  },
+  {
+    org: 'Levitin Lab, McGill University × MIIR Audio Tech',
+    role: 'Neuroscience Research Assistant',
+    period: 'Sep 2026 – Present',
+    points: [
+      'Analyzed data for a music-and-pain clinical study with paired t-tests and GLMs in PyMC, using MCMC diagnostics and posterior-predictive checks to catch model misfit. Beta-tested the web app for the next experiment.',
+    ],
+  },
+  {
     org: 'Exploratorium',
-    role: 'Software Engineer, Civic Project Partnership (via Minerva University)',
+    role: 'Software Engineering Intern, Civic Project Partnership (via Minerva University)',
     period: 'Sep 2025 – May 2026',
     points: [
       'Built the interactive front end for a museum exhibit prototype in a team of five, coordinating real-time input from camera, microphone, and dynamic UI.',
@@ -68,7 +85,7 @@ export const education = [
     detail: 'B.S. Computational Sciences',
     period: 'Expected May 2029',
     points: [
-      'Coursework: Probability and Statistics, Discrete Math, Computational Modeling, Game Theory, Data Structures and Algorithms, Single and Multivariable Calculus, Linear Algebra.',
+      'Coursework: Real Analysis, Probability and Statistics, Discrete Math, Computational Modeling, Game Theory, Data Structures and Algorithms, Single and Multivariable Calculus, Linear Algebra.',
     ],
   },
   {
@@ -84,10 +101,10 @@ export const education = [
 ];
 
 export const skills = [
-  { group: 'Languages', items: ['Python', 'C/C++', 'SQL', 'JavaScript', 'HTML/CSS'] },
+  { group: 'Languages', items: ['Python', 'TypeScript', 'JavaScript', 'C/C++', 'SQL', 'HTML/CSS'] },
   {
     group: 'Frameworks & tools',
-    items: ['React', 'Three.js', 'React Three Fiber', 'WebGL', 'Node.js', 'Git', 'NumPy', 'Pandas', 'SciPy', 'Matplotlib'],
+    items: ['React', 'FastAPI', 'Node.js', 'Cloudflare Workers', 'Playwright', 'Claude Code', 'Three.js', 'React Three Fiber', 'WebGL', 'Git', 'NumPy', 'Pandas', 'SciPy', 'Matplotlib'],
   },
   { group: 'Human languages', items: ['English (fluent)', 'Kazakh (native)', 'Russian (native)', 'German (beginner)'] },
 ];

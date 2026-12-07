@@ -7,7 +7,9 @@ period: September 2025 – May 2026
 stack: [TypeScript, React, MediaPipe Pose, ElevenLabs, React Three Fiber, Vite, Tailwind CSS, Vitest]
 repo: https://github.com/amirassyl/serotonin-pod
 demo: https://stance-magic.lovable.app
-order: 1
+image: /projects/serotonin-pod.jpg
+imageAlt: "Serotonin Pod feeling wheel with eight core emotions"
+order: 3
 featured: true
 ---
 
