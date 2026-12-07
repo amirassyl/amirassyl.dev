@@ -30,7 +30,63 @@
   function validRun(r) {
     return /^[a-f0-9-]{36}$/.test(r.id) && /^[a-f0-9-]{72}$/.test(r.token) && Number.isFinite(r.start);
   }
-  async function showRelease(panel,bytes,service) {
+  function previewPath(value,runId){
+    if(typeof value!=='string') return null;
+    const match=/^\/api\/helper-preview\/([a-f0-9-]{36})\/\d+\.[a-f0-9]{64}\/index\.html$/.exec(value);
+    return match && match[1]===runId ? value : null;
+  }
+  async function downloadLink(bytes,service){
+    if(bytes.length>500000) throw Error('The tool is too large to download.');
+    const reader=new FileReader();
+    const link=el('a','Download your helper');
+    link.download=service.id+'-helper.zip';
+    link.href=await new Promise((resolve,reject)=>{
+      reader.onload=()=>resolve(reader.result);
+      reader.onerror=()=>reject(Error('Could not prepare the download.'));
+      reader.readAsDataURL(new Blob([bytes],{type:'application/zip'}));
+    });
+    return link;
+  }
+  const previewFrames=new WeakMap();
+  window.addEventListener('message',event=>{
+    if(event.origin!=='null' || event.data?.type!=='helper-content-height') return;
+    const frame=previewFrames.get(event.source);
+    const height=event.data.height;
+    if(!frame?.isConnected || frame.contentWindow!==event.source || !Number.isFinite(height) || height<=0) return;
+    // Include the frame borders. CSS caps tall apps so their contents can scroll.
+    frame.style.height=(Math.min(4096,Math.ceil(height))+2)+'px';
+  });
+  function showPreview(panel,src,service,getDownload){
+    const frame=document.createElement('iframe');
+    frame.title='Custom helper for '+service.title;
+    frame.className='helper-frame';
+    frame.setAttribute('sandbox','allow-scripts allow-forms');
+    frame.referrerPolicy='no-referrer';
+    frame.src=src;
+    panel.classList.add('helper-release');
+    panel.replaceChildren(frame);
+    if(frame.contentWindow) previewFrames.set(frame.contentWindow,frame);
+    window.attachHelperStorage?.(frame,src);
+    if(getDownload){
+      const status=el('p','');
+      status.setAttribute('role','status');
+      const download=button('Download a ZIP copy',async()=>{
+        download.disabled=true;status.textContent='Preparing your download…';
+        try {
+          const link=await downloadLink(await getDownload(),service);
+          link.click();
+          status.textContent='Unzip the download and open index.html in your browser.';
+        } catch(error) {
+          status.textContent=error.message;
+        } finally {
+          download.disabled=false;
+        }
+      });
+      download.className='helper-download';
+      panel.append(download,status);
+    }
+  }
+  async function showRelease(panel,bytes,service,preview) {
     if(bytes.length>500000) throw Error('The tool is too large to display.');
     const files=window.fflate.unzipSync(bytes,{filter:f=>
       (f.name==='index.html' && f.originalSize<=3*1024*1024) ||
@@ -42,16 +98,13 @@
     catch { /* Most releases are standalone apps. */ }
     const legacy=Array.isArray(order) && order.length===service.items.length &&
       new Set(order).size===order.length && order.every(i=>Number.isInteger(i) && i>=0 && i<service.items.length);
+    if(!legacy && preview){
+      showPreview(panel,preview,service,()=>bytes);
+      return;
+    }
     if(!files['index.html'] && !legacy) throw Error('The build did not include an app to open.');
-    const link=el('a','Download your helper');
-    link.download=service.id+'-helper.zip';
+    const link=await downloadLink(bytes,service);
     link.className='service-link';
-    const reader=new FileReader();
-    link.href=await new Promise((resolve,reject)=>{
-      reader.onload=()=>resolve(reader.result);
-      reader.onerror=()=>reject(Error('Could not prepare the download.'));
-      reader.readAsDataURL(new Blob([bytes],{type:'application/zip'}));
-    });
     panel.replaceChildren();
     if(legacy){
       window.renderChecklist(panel,{...service,items:order.map(i=>service.items[i])});
@@ -104,19 +157,25 @@
     async function poll(){
       if (!panel.isConnected || !note.isConnected) {clearTimeout(timer);return;}
       try {
-        const state=await (await api(path,run.token)).json();
+        const state=await (await api(path+'?view=chat',run.token)).json();
         if(state.status==='failed'){
           finishedWithError(state.error || 'The factory could not finish this tool.');
           return;
         }
         if(state.status==='done'){
           clearTimeout(timer);
+          const preview=previewPath(state.previewUrl,run.id);
+          const getDownload=async()=>new Uint8Array(await (await api(path+'/download',run.token)).arrayBuffer());
+          if(preview && (!state.legacyChecklist || state.download===false)){
+            showPreview(panel,preview,service,state.download===false?null:getDownload);
+            return;
+          }
           if(state.download===false){
             finishedWithError('The factory finished without a downloadable helper.');
             return;
           }
-          const bytes=new Uint8Array(await (await api(path+'/download',run.token)).arrayBuffer());
-          try {await showRelease(panel,bytes,service);}
+          const bytes=await getDownload();
+          try {await showRelease(panel,bytes,service,preview);}
           catch {finishedWithError('The factory returned a helper archive that could not be opened.');}
           return;
         }
@@ -154,7 +213,10 @@
         const service=serviceRecord(input.url);
         const idea='An offline personal preparation tool for “'+service.title+'”. '
           +'Requested tool: '+request+'. Relevant preparation topics: '+service.preparation
-          +' The helper opens directly from a downloaded folder and works entirely on the device. Any estimates use values supplied by the user.';
+          +' It is an offline tool embedded in a narrow service-guide chat that can also open directly from a downloaded folder. Any estimates use values supplied by the user. '
+          +'Use a compact, single-column layout with one clear visual focus on the main action or result. '
+          +'Use forest-green ink on warm white, a readable serif heading, simple sans-serif labels, and generous spacing between controls. '
+          +'Inputs, results and visible keyboard focus should fit a phone screen.';
         const response=await (await api(base,null,{idea},key)).json();
         await follow(panel,{id:response.id,token:response.token,start:Date.now()},service,request);
       }catch(e){panel.replaceChildren(el('p',e.message),button('Try the factory again',start));}

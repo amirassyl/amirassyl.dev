@@ -1,3 +1,4 @@
+import { createPreviewUrl, previewPrefix, readRelease, servePreview } from './helper-preview.ts';
 interface Fetcher { fetch(request: Request): Promise<Response> }
 export interface FactoryEnv {
   FACTORY_QUEUE: { idFromName(name: string): unknown; get(id: unknown): Fetcher };
@@ -51,6 +52,9 @@ async function body(request: Request, limit: number): Promise<JsonObject | Respo
 
 export async function handleFactory(request: Request, env: FactoryEnv) {
   const { pathname, origin } = new URL(request.url);
+  if (pathname.startsWith(previewPrefix)) {
+    return env.FACTORY_QUEUE.get(env.FACTORY_QUEUE.idFromName('mac')).fetch(request);
+  }
   const runner = ['/api/factory/runner/poll', '/api/factory/runner/update'].includes(pathname);
   const create = pathname === '/api/factory/runs';
   const run = runPath.exec(pathname);
@@ -140,6 +144,12 @@ function publicReview(value: unknown) {
 // SQL calls are synchronous. Admission and claim each finish before another request can enter.
 export class FactoryQueue {
   readonly sql: SQL;
+  // Releases are immutable. Keep at most one inflated bundle per queue instance.
+  private cachedRelease?: { id: string; files: ReturnType<typeof readRelease> };
+  private release(id: string, zip: string) {
+    if (this.cachedRelease?.id !== id) this.cachedRelease = { id, files: readRelease(zip) };
+    return this.cachedRelease.files;
+  }
   constructor(ctx: { storage: { sql: SQL } }) {
     this.sql = ctx.storage.sql;
     this.sql.exec(`CREATE TABLE IF NOT EXISTS runs (
@@ -151,6 +161,12 @@ export class FactoryQueue {
   }
   async fetch(request: Request) {
     const path = new URL(request.url).pathname;
+    if (path.startsWith(previewPrefix)) {
+      const now = Date.now();
+      return servePreview(request, now,
+        id => [...this.sql.exec<Run>('SELECT token,status,zip FROM runs WHERE id=? AND created>?', id, now - RETENTION_MS)][0],
+        (id, zip) => this.release(id, zip));
+    }
     const data = request.method === 'POST' ? await body(request, path.endsWith('/update') ? 1400 * 1024 : 40 * 1024) : {};
     if (data instanceof Response) return data;
     const now = Date.now();
@@ -194,7 +210,12 @@ export class FactoryQueue {
       if (review && decision?.revision === review.revision) review.status = decision.action;
       const events = JSON.parse(run.events) as ReturnType<typeof publicEvent>;
       const message = run.status === 'failed' && run.error === genericBuildError ? describeBlockedPhase(events) : run.error;
-      return response({ status:run.status, events, review, error:message, download:run.status === 'done' && Boolean(run.zip) });
+      const result = { status: run.status, events, review, error: message, download: run.status === 'done' && Boolean(run.zip) };
+      if (!run.zip || !result.download || new URL(request.url).searchParams.get('view') !== 'chat') return response(result);
+      const files = await this.release(run.id, run.zip);
+      const previewUrl = files?.has('index.html') ? await createPreviewUrl(run.id, run.token, now) : undefined;
+      const legacyChecklist = files?.has('helper.json') || files?.has('public/helper.json') || undefined;
+      return response({ ...result, previewUrl, legacyChecklist });
     }
     if (run.status !== 'running' || !review || review.revision !== data.revision || review.status !== 'pending')
       return error('This draft is no longer awaiting a decision.', 409);

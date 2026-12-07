@@ -25,10 +25,22 @@ export default {
 
     if (url.pathname === "/api/ai-government") return government(request, env);
 
+    if (url.pathname.startsWith('/api/helper-preview/')) return handleFactory(request, env);
     if (url.pathname.startsWith('/api/factory/')) return handleFactory(request, env);
     if (url.pathname === '/api/chat') return handleChat(request, env);
     if (url.pathname === '/o') return handleObsidian(url);
 
-    return env.ASSETS.fetch(request);
+    const asset = await env.ASSETS.fetch(request);
+    const guidePages = ['/ai-government/', '/ai-government/index.html', '/ai-government/helper-status.html', '/ai-government/helper-status'];
+    if (!guidePages.includes(url.pathname) || !asset.headers.get('Content-Type')?.includes('text/html')) return asset;
+
+    // Only the guide and its resume page embed factory releases.
+    const policy = asset.headers.get('Content-Security-Policy');
+    if (!policy) return asset;
+    const headers = new Headers(asset.headers);
+    headers.set('Content-Security-Policy', policy.replace(/(^|;\s*)frame-src\s+[^;]+/, (_, prefix) =>
+      prefix + 'frame-src ' + url.origin + '/api/helper-preview/'
+    ));
+    return new Response(asset.body, {status:asset.status, statusText:asset.statusText, headers});
   },
 };

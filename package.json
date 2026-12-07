@@ -13,11 +13,13 @@
     "check": "astro check",
     "og": "node scripts/generate-og-image.mjs",
     "deploy": "astro build && wrangler deploy",
-    "clip": "node scripts/make-clip.mjs"
+    "clip": "node scripts/make-clip.mjs",
+    "test:helper-preview": "node --experimental-strip-types --experimental-sqlite --test worker/helper-preview.test.mjs"
   },
   "dependencies": {
     "@astrojs/rss": "^4.0.19",
     "@astrojs/sitemap": "^3.7.4",
+    "@zip.js/zip.js": "^2.25.1",
     "astro": "^7.3.6"
   },
   "devDependencies": {
