@@ -246,6 +246,15 @@
     if (!frame) frame = requestAnimationFrame(tick);
   };
 
+  // The page steps back while a preview is up; only the hovered project stays sharp.
+  let focused = null;
+  const focus = (item) => {
+    if (focused) focused.classList.remove('previewed');
+    focused = item;
+    if (item) item.classList.add('previewed');
+    document.documentElement.classList.toggle('previewing', Boolean(item));
+  };
+
   const pickCloud = (src) => {
     // Coming back to a project whose picture is still dispersing: pull it back together.
     const same = clouds.find((cloud) => cloud.src === src && cloud.busy());
@@ -268,6 +277,7 @@
       if (handOver) previous.box.style.zIndex = String(++layer);
       cloud.show(src, handOver ? { ...previous.pos } : null, handOver);
       active = cloud;
+      focus(item);
       wake();
     });
     item.addEventListener('pointermove', (event) => {
@@ -282,6 +292,7 @@
       if (active) active.hide();
       last = active ?? last;
       active = null;
+      focus(null);
       wake();
     });
   }
@@ -292,6 +303,7 @@
       if (!active) return;
       active.hide();
       active = null;
+      focus(null);
       wake();
     },
     { passive: true },
