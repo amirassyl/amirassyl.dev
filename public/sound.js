@@ -206,6 +206,14 @@
       noise({ f: 6000, f2: 900, q: 4, dur: 0.7, attack: 0.25, peak: 0.07, wet: 0.3 });
       tone({ f: 180, f2: 540, dur: 0.6, attack: 0.2, peak: 0.08, lp: 1400 });
     },
+    // Hovering down the home page lists: a soft, low thock per entry (a short sine
+    // sliding down, filtered dark), and a slightly higher one for plain links.
+    row() {
+      tone({ f: 150, f2: 132, dur: 0.05, peak: 0.09, attack: 0.005, lp: 540 });
+    },
+    link() {
+      tone({ f: 184, dur: 0.05, peak: 0.075, attack: 0.005, lp: 540 });
+    },
     // Confirms the speaker was switched on: one short, soft rising blip, as loud as the day/night switch.
     on() {
       tone({ f: 740, f2: 880, dur: 0.12, peak: 0.2, attack: 0.012, lp: 2000 });
@@ -213,7 +221,7 @@
   };
 
   // Shortest time between two plays of the same sound, so hovering back and forth never machine-guns.
-  const MIN_GAP = { gather: 900 };
+  const MIN_GAP = { gather: 900, row: 35, link: 35 };
   // Sounds that mean the chat is no longer waiting, so the typing ticks stop.
   const ENDS_WAIT = new Set(['open', 'reply', 'error', 'close']);
   const lastPlayed = {};

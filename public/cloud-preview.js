@@ -251,8 +251,10 @@
   // moving down a list never flickers between entries.
   let focused = null;
   let unfocusTimer = 0;
+  const finePointer = matchMedia('(hover: hover) and (pointer: fine)');
   const focus = (item) => {
     clearTimeout(unfocusTimer);
+    if (item && item !== focused && finePointer.matches) window.sound?.play('row');
     if (focused) focused.classList.remove('previewed');
     focused = item;
     if (item) item.classList.add('previewed');
@@ -302,6 +304,13 @@
       active = null;
       unfocusSoon();
       wake();
+    });
+  }
+
+  // Contact links tick a little higher than the entries.
+  for (const link of document.querySelectorAll('.home .links a')) {
+    link.addEventListener('pointerenter', () => {
+      if (finePointer.matches) window.sound?.play('link');
     });
   }
 
