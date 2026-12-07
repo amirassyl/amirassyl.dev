@@ -30,6 +30,7 @@ const image = new URL(defaultImage.path, origin);
 
 // The script URL carries a hash of the file, so browsers fetch a new copy whenever it changes.
 const trailVersion = fileVersion('public/trail.js');
+const meadowVersion = fileVersion('public/meadow.js');
 const rippleVersion = fileVersion('public/ripple.js');
 const themeVersion = fileVersion('public/theme.js');
 const soundVersion = fileVersion('public/sound.js');
@@ -119,6 +120,7 @@ const jsonLd = structuredData ? [structuredData].flat() : path === '/' ? [person
     </main>
     <script is:inline defer src={`/sound.js?v=${soundVersion}`}></script>
     <script is:inline defer src={`/trail.js?v=${trailVersion}`} data-portrait={`/me.jpg?v=${portraitVersion}`}></script>
+    <script is:inline defer src={`/meadow.js?v=${meadowVersion}`} data-frames="/meadow/" data-species="9"></script>
     <script is:inline defer src={`/ripple.js?v=${rippleVersion}`}></script>
     <script is:inline defer src={`/twin.js?v=${twinVersion}`}></script>
     <slot name="scripts" />
