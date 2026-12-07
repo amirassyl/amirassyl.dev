@@ -98,6 +98,24 @@
   const stored = (key) => Number(sessionStorage.getItem(key)) || 0;
   let strikes = Math.min(stored(STRIKES_KEY), 2);
 
+  // Sent with each message for the chat log: a random ID for this tab's conversation,
+  // the page, where the visitor came from, and a few browser settings.
+  const CONVERSATION_KEY = 'pixie-conversation';
+  if (!sessionStorage.getItem(CONVERSATION_KEY)) {
+    sessionStorage.setItem(CONVERSATION_KEY, crypto.randomUUID?.() ?? String(Math.random()).slice(2));
+  }
+  // Where they arrived from: the first referrer this tab saw (later ones are just this site).
+  const CAME_FROM_KEY = 'pixie-came-from';
+  if (sessionStorage.getItem(CAME_FROM_KEY) === null) sessionStorage.setItem(CAME_FROM_KEY, document.referrer);
+  const meta = () => ({
+    conversation: sessionStorage.getItem(CONVERSATION_KEY),
+    page: location.pathname,
+    cameFrom: sessionStorage.getItem(CAME_FROM_KEY),
+    screen: `${screen.width}x${screen.height}@${devicePixelRatio}`,
+    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    language: navigator.language,
+  });
+
   const SVG = 'http://www.w3.org/2000/svg';
   const lessMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -136,7 +154,7 @@
         <input name="message" type="text" autocomplete="off" maxlength="500" placeholder="${PLACEHOLDER}" aria-label="Message" required />
         <button type="submit" aria-label="Send">↑</button>
       </form>
-      <p class="twin-note">I'm an AI version of Amir. Chats are processed by OpenAI.</p>
+      <p class="twin-note">I'm an AI version of Amir. Chats are processed by OpenAI and saved, with your IP and device details, so Amir can read them.</p>
     </section>
     <button class="twin-me" type="button" aria-label="Talk to pixel Amir" aria-expanded="false" aria-controls="twin-bubble"></button>
   `;
@@ -323,7 +341,7 @@
       const response = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: history, strikes }),
+        body: JSON.stringify({ messages: history, strikes, meta: meta() }),
       });
       if (response.status === 423) return { ignored: Number(response.headers.get('Retry-After')) || 120 };
       if (response.ok && response.body) return { stream: response.body, tone: response.headers.get('X-Pixie-Tone') };

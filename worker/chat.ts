@@ -8,9 +8,13 @@
 // starts with a tone tag ([ok] / [rude] / [hostile]) that is stripped here and
 // passed on in the X-Pixie-Tone header. The browser counts strikes; on the third
 // strike, or anything hostile, he goes quiet and this visitor is locked out for 2 min.
+//
+// Every message is saved to the chat log (worker/chat-log.ts) with the reply and
+// what the request says about the sender; the chat note tells visitors this.
 import { systemPrompt } from './twin-prompt';
+import { logChat, readMeta, teeReply, type ChatLogEnv, type Waiter } from './chat-log';
 
-export interface ChatEnv {
+export interface ChatEnv extends ChatLogEnv {
   ASSETS: { fetch(request: Request | string): Promise<Response> };
   OPENAI_API_KEY?: string;
   GEMINI_API_KEY?: string; // still used by the AI Government project (worker/government.ts)
@@ -37,33 +41,44 @@ const IGNORING = 423; // he turned his back: the 2-minute lockout after strike 3
 const LOCK_SECONDS = 120;
 const ATTEMPTS = 2; // a reply can end with no text; one retry usually fixes it
 
-export async function handleChat(request: Request, env: ChatEnv): Promise<Response> {
+export async function handleChat(request: Request, env: ChatEnv, ctx?: Waiter): Promise<Response> {
   if (request.method !== 'POST') return new Response(null, { status: 405, headers: { Allow: 'POST' } });
 
   // Only the site's own pages may call this.
   const origin = request.headers.get('Origin');
   if (!origin || new URL(origin).host !== new URL(request.url).host) return new Response(null, { status: 403 });
 
+  const payload = await request.json().catch(() => null);
+  const turns = readTurns(payload);
+  if (!turns) return new Response(null, { status: 400 });
+  const strikes = readStrikes(payload);
+  const meta = readMeta(payload);
+  const message = turns.at(-1)?.text;
+  // Every outcome below is logged, including the ones with no reply.
+  const record = (status: number, tone?: string, reply?: string) =>
+    logChat(env, ctx, request, meta, { status, tone, strikes, message, reply });
+
   if (!env.OPENAI_API_KEY) {
     console.error('chat: OPENAI_API_KEY is missing or empty');
+    record(SLEEPING);
     return new Response(null, { status: SLEEPING });
   }
 
   const visitor = request.headers.get('CF-Connecting-IP') ?? 'unknown';
   const lockedFor = await secondsLocked(request, visitor);
-  if (lockedFor > 0) return ignoring(lockedFor);
+  if (lockedFor > 0) {
+    record(IGNORING);
+    return ignoring(lockedFor);
+  }
   if (env.CHAT_VISITOR_LIMIT && !(await env.CHAT_VISITOR_LIMIT.limit({ key: visitor })).success) {
+    record(SLOW_DOWN);
     return new Response(null, { status: SLOW_DOWN });
   }
   if (env.CHAT_SITE_LIMIT && !(await env.CHAT_SITE_LIMIT.limit({ key: 'all' })).success) {
     console.warn('chat: site-wide rate limit hit');
+    record(SLEEPING);
     return new Response(null, { status: SLEEPING });
   }
-
-  const payload = await request.json().catch(() => null);
-  const turns = readTurns(payload);
-  if (!turns) return new Response(null, { status: 400 });
-  const strikes = readStrikes(payload);
 
   const facts = await env.ASSETS.fetch(new URL('/twin/facts.txt', request.url).toString()).then((r) => r.text());
 
@@ -90,6 +105,7 @@ export async function handleChat(request: Request, env: ChatEnv): Promise<Respon
     if (!upstream.ok || !upstream.body) {
       // Out of credit, over the key's spend limit, or OpenAI is down: retrying won't help.
       console.error('openai error', upstream.status, await upstream.text().catch(() => ''));
+      record(SLEEPING);
       return new Response(null, { status: SLEEPING });
     }
     const { tone, rest } = await readTone(upstream.body.pipeThrough(new TextDecoderStream()).pipeThrough(sseToText()));
@@ -97,15 +113,18 @@ export async function handleChat(request: Request, env: ChatEnv): Promise<Respon
     if (tone === 'hostile' || (tone === 'rude' && strikes >= 2)) {
       await rest.cancel();
       await lock(request, visitor);
+      record(IGNORING, tone);
       return ignoring(LOCK_SECONDS);
     }
     const reply = await startedReply(rest);
     if (reply) {
-      return new Response(reply.pipeThrough(new TextEncoderStream()), {
+      const logged = teeReply(reply, (text) => record(200, tone, text));
+      return new Response(logged.pipeThrough(new TextEncoderStream()), {
         headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-Pixie-Tone': tone },
       });
     }
   }
+  record(NO_REPLY);
   return new Response(null, { status: NO_REPLY });
 }
 

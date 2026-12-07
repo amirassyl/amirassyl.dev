@@ -20,6 +20,8 @@
     { "name": "CHAT_SITE_LIMIT", "namespace_id": "4102", "simple": { "limit": 12, "period": 60 } }
   ],
   "vars": { "FACTORY_RUNNER_SECRET_SHA256": "520a2d37f4b7e64482afbbcd3fe75cfd6b738066b213bf25c5ebeee42bc4e34f" },
+  // Pixel Amir's chat log (worker/chat-log.ts), read at /pixie-log.
+  "d1_databases": [{ "binding": "CHAT_LOG", "database_name": "pixie-chats", "database_id": "ca3586a7-7dca-4be6-8aa2-759b901399f6" }],
   "durable_objects": {
     "bindings": [{ "name": "FACTORY_QUEUE", "class_name": "FactoryQueue" }]
   },

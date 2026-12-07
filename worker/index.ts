@@ -3,6 +3,7 @@ import { government } from "./government";
 // Redirects www to the apex, answers Pixel Amir's chat at /api/chat, forwards
 // /o to a note in Amir's Obsidian vault, and serves everything else from static assets.
 import { handleChat, type ChatEnv } from './chat';
+import { handleChatLog, type Waiter } from './chat-log';
 import { handleObsidian } from './obsidian';
 
 import { handleFactory, type FactoryEnv } from './factory';
@@ -13,7 +14,7 @@ type Env = ChatEnv & FactoryEnv;
 const APEX = 'amirassyl.dev';
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx: Waiter): Promise<Response> {
     const url = new URL(request.url);
 
     if (url.hostname === `www.${APEX}`) {
@@ -27,7 +28,8 @@ export default {
 
     if (url.pathname.startsWith('/api/helper-preview/')) return handleFactory(request, env);
     if (url.pathname.startsWith('/api/factory/')) return handleFactory(request, env);
-    if (url.pathname === '/api/chat') return handleChat(request, env);
+    if (url.pathname === '/api/chat') return handleChat(request, env, ctx);
+    if (url.pathname === '/pixie-log') return handleChatLog(request, env); // private, password-protected
     if (url.pathname === '/o') return handleObsidian(url);
 
     const asset = await env.ASSETS.fetch(request);
