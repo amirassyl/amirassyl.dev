@@ -897,31 +897,14 @@ a[data-ripple]:hover {
   filter: brightness(var(--mist, 1)) saturate(var(--sat, 1)) drop-shadow(0 10px 24px rgb(0 0 0 / 0.14));
 }
 
-/* While a project or experience entry is hovered, the rest of the home page
-   steps back: it fades and softens, and only that entry stays sharp
-   (cloud-preview.js sets html.previewing and li.previewed). */
-.home .twin-slot,
-.home .column > *,
-.home .lists .label,
+/* While a project or experience entry is hovered, only the other entries in the
+   same list step back (fade); the intro, headings and other lists stay as they are.
+   cloud-preview.js sets li.previewed on the hovered entry. */
 .home .lists li {
-  transition:
-    opacity 0.35s ease,
-    filter 0.35s ease;
+  transition: opacity 0.25s ease;
 }
-html.previewing .home .twin-slot,
-html.previewing .home .column > :not(.lists),
-html.previewing .home .lists .label,
-html.previewing .home .lists li:not(.previewed) {
-  opacity: 0.45;
-  filter: blur(1.2px);
-}
-@media (prefers-reduced-motion: reduce) {
-  html.previewing .home .twin-slot,
-  html.previewing .home .column > :not(.lists),
-  html.previewing .home .lists .label,
-  html.previewing .home .lists li:not(.previewed) {
-    filter: none;
-  }
+.home .lists ul:has(> li.previewed) > li:not(.previewed) {
+  opacity: 0.4;
 }
 /* The cursor dots (trail.js) step aside too, so the picture has the pointer to itself. */
 .cursor-trail {
