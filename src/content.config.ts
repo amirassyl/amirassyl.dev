@@ -19,6 +19,9 @@ const projects = defineCollection({
     imageAlt: z.string().optional(),
     order: z.number(),
     featured: z.boolean().default(false),
+    // false keeps the page and its markdown but leaves it out of project lists
+    // (it is linked from elsewhere instead, e.g. an Experience entry).
+    listed: z.boolean().default(true),
   }),
 });
 

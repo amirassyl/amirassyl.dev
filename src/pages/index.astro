@@ -3,11 +3,11 @@ import Base from '../layouts/Base.astro';
 import ProjectList from '../components/ProjectList.astro';
 import Ripple from '../components/Ripple.astro';
 import { site, experience } from '../data/site';
-import { getProjects } from '../lib/content';
+import { getListedProjects } from '../lib/content';
 import { videos } from '../data/videos';
 import { fileVersion } from '../lib/assets';
 
-const projects = await getProjects();
+const projects = await getListedProjects();
 // The link to the videos page appears once there is at least one video to show.
 const hasVideos = videos.length > 0;
 ---
@@ -47,7 +47,11 @@ const hasVideos = videos.length > 0;
             {
               experience.map((job) => (
                 <li>
-                  <span class="org">{job.home.org}</span>
+                  {job.home.href ? (
+                    <a class="org title-link" href={job.home.href}>{job.home.org}</a>
+                  ) : (
+                    <span class="org">{job.home.org}</span>
+                  )}
                   <span class="meta">{job.home.role} · {job.home.years}</span>
                 </li>
               ))

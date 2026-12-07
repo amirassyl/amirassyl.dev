@@ -23,7 +23,7 @@ export interface Role {
   period: string;
   points: string[];
   /** Short form for the one-screen home page: organisation, role, years. */
-  home: { org: string; role: string; years: string };
+  home: { org: string; role: string; years: string; href?: string };
 }
 
 export const experience: Role[] = [
@@ -50,7 +50,7 @@ export const experience: Role[] = [
     org: 'Exploratorium',
     role: 'Software Engineering Intern, Civic Project Partnership (via Minerva University)',
     period: 'Sep 2025 – May 2026',
-    home: { org: 'Exploratorium', role: 'Software Engineering Intern', years: '2025–26' },
+    home: { org: 'Exploratorium', role: 'Software Engineering Intern', years: '2025–26', href: '/projects/serotonin-pod/' },
     points: [
       'Built the interactive front end for a museum exhibit prototype in a team of five, coordinating real-time input from camera, microphone, and dynamic UI.',
       'Integrated ElevenLabs voice synthesis and MediaPipe pose tracking into one front-end event loop that turns visitor gestures and speech into UI animation.',

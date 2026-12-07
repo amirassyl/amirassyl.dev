@@ -11,6 +11,7 @@ image: /projects/serotonin-pod.jpg
 imageAlt: "The exhibit's voice guide asking \"How are you feeling today?\" in a soft glow on a dark screen"
 order: 3
 featured: true
+listed: false # reached from the Exploratorium entry under Experience
 ---
 
 ## The brief

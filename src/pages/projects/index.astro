@@ -1,9 +1,9 @@
 ---
 import Base from '../../layouts/Base.astro';
 import ProjectList from '../../components/ProjectList.astro';
-import { getProjects } from '../../lib/content';
+import { getListedProjects } from '../../lib/content';
 
-const projects = await getProjects();
+const projects = await getListedProjects();
 ---
 
 <Base title="Projects" description="Case studies: an Exploratorium exhibit prototype and two modeling projects.">
