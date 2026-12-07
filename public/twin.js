@@ -1,7 +1,7 @@
 // Pixel Amir: a small pixel version of Amir who stands in the bottom-right
 // corner of every page. He breathes and blinks; pressing him makes him wave and
 // opens a chat thread above him. Replies come from /api/chat (the
-// Worker asks Gemini, in Amir's voice) and are typed out as they stream in.
+// Worker asks OpenAI, in Amir's voice) and are typed out as they stream in.
 // Colours come from the --twin-* tokens in global.css, so night mode needs nothing here.
 (() => {
   // One letter per pixel; '.' is empty. The letters map to colour classes (see PALETTE).
@@ -107,7 +107,7 @@
         <input name="message" type="text" autocomplete="off" maxlength="500" placeholder="Message Amir…" aria-label="Message" required />
         <button type="submit" aria-label="Send">↑</button>
       </form>
-      <p class="twin-note">I'm an AI version of Amir. Chats are processed by Google Gemini.</p>
+      <p class="twin-note">I'm an AI version of Amir. Chats are processed by OpenAI.</p>
     </section>
     <button class="twin-me" type="button" aria-label="Talk to pixel Amir" aria-expanded="false" aria-controls="twin-bubble"></button>
   `;
