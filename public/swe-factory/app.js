@@ -64,6 +64,9 @@ function reset() {
   seen.clear();
   office.reset();
   $("ask-history").replaceChildren();
+  $("ask-welcome").hidden = false;
+  $("ask-input").value = "";
+  updateAskComposer();
   $("office-update").textContent = "";
 }
 function apply(event, eventId) {
@@ -326,42 +329,9 @@ function openWorker(name) {
   workerPanel();
   if (!$("worker-dialog").open) {
     openDialog("worker-dialog", office.tag?.(name) ?? $("office-canvas"));
-    growFrom($("worker-dialog"), office.figure?.(name));
   }
 }
-// Pixel-stepped grow: the panel unfolds out of the agent in chunky frames.
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
-function growFrom(dialog, from, reverse = false) {
-  if (!from || calm.matches || !dialog.animate) return null;
-  const to = dialog.getBoundingClientRect();
-  const sx = Math.max(0.04, from.width / to.width),
-    sy = Math.max(0.04, from.height / to.height);
-  const dx = from.left + from.width / 2 - (to.left + to.width / 2),
-    dy = from.top + from.height / 2 - (to.top + to.height / 2);
-  const start = `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`;
-  const frames = [
-    { transform: start, opacity: 0.4 },
-    { transform: "none", opacity: 1 },
-  ];
-  const timing = {
-    duration: reverse ? 200 : 320,
-    easing: "steps(9, end)",
-    fill: "both",
-  };
-  // Content appears once the box has opened, so text never squashes.
-  const inner = [...dialog.children];
-  inner.forEach((child) =>
-    child.animate([{ opacity: 0 }, { opacity: 0, offset: 0.6 }, { opacity: 1 }], {
-      ...timing,
-      easing: "steps(3, end)",
-      direction: reverse ? "reverse" : "normal",
-    }),
-  );
-  return dialog.animate(frames, {
-    ...timing,
-    direction: reverse ? "reverse" : "normal",
-  });
-}
 function handoffText(e) {
   const { from, to, title, taskId } = e.data;
   return (
@@ -618,6 +588,7 @@ function answer(raw) {
   return "I can answer from this run’s record. Ask who is working, what the last handoff was, or whether the checks ran.";
 }
 function render() {
+  $("ask-context").textContent = live ? "Live factory" : "Recorded run";
   $("idea").textContent =
     state.idea || (state.run ? "Factory run" : "Waiting for a run");
   $("run-id").textContent = state.run + (state.failed ? " · Run failed" : "");
@@ -700,39 +671,46 @@ $("channel-open").onclick = () => {
 };
 $("ask-open").onclick = () => {
   openDialog("ask-dialog", $("ask-open"));
-  $("ask-input").focus();
+  $(matchMedia("(pointer: coarse)").matches ? "ask-title" : "ask-input").focus({ preventScroll: true });
 };
-$("ask-form").onsubmit = (e) => {
-  e.preventDefault();
-  const question = $("ask-input").value.trim();
+function updateAskComposer() {
+  const input = $("ask-input");
+  input.style.height = "auto";
+  if (input.scrollHeight) input.style.height = input.scrollHeight + "px";
+  $("ask-send").disabled = !input.value.trim();
+  $("ask-starters").hidden = Boolean(input.value.trim());
+}
+$("ask-input").oninput = updateAskComposer;
+$("ask-input").onkeydown = (event) => {
+  if (event.key === "Enter" && !event.shiftKey && !event.isComposing && event.keyCode !== 229) {
+    event.preventDefault();
+    $("ask-form").requestSubmit();
+  }
+};
+$("ask-starters").onclick = (event) => {
+  const button = event.target.closest("button");
+  if (button) sendQuestion(button.textContent);
+};
+$("ask-form").onsubmit = (event) => {
+  event.preventDefault();
+  sendQuestion($("ask-input").value.trim());
+};
+function sendQuestion(question) {
   if (!question) return;
-  const history = $("ask-history");
-  history.append(
-    entry({ ts: Date.now() }, "You", question),
-    entry({ ts: Date.now() }, "Scramble", answer(question)),
-  );
-  history.scrollTop = history.scrollHeight;
+  const user = entry({ ts: Date.now() }, "You", question);
+  user.classList.add("ask-user");
+  const reply = entry({ ts: Date.now() }, "Scramble", answer(question));
+  $("ask-welcome").hidden = true;
+  $("ask-history").append(user, reply);
   $("ask-input").value = "";
-};
+  updateAskComposer();
+  if (!matchMedia("(pointer: coarse)").matches)
+    $("ask-input").focus({ preventScroll: true });
+  reply.scrollIntoView({ block: "nearest" });
+}
 document
   .querySelectorAll("dialog .close")
-  .forEach((btn) => (btn.onclick = () => closeDialog(btn.closest("dialog"))));
-// The worker panel folds back into its agent; other dialogs close at once.
-function closeDialog(dialog) {
-  const anim =
-    dialog.id === "worker-dialog"
-      ? growFrom(dialog, office.figure?.(shownWorker), true)
-      : null;
-  if (!anim) return dialog.close();
-  anim.onfinish = () => {
-    dialog.close();
-    dialog.getAnimations({ subtree: true }).forEach((a) => a.cancel());
-  };
-}
-$("worker-dialog").addEventListener("cancel", (e) => {
-  e.preventDefault();
-  closeDialog($("worker-dialog"));
-});
+  .forEach((btn) => (btn.onclick = () => btn.closest("dialog").close()));
 $("worker-select").replaceChildren(
   ...Object.entries(roster).map(([id, label]) => new Option(label, id)),
 );
