@@ -245,7 +245,7 @@ export async function chatStats(request: Request, env: ChatLogEnv, ctx: Waiter |
   const { results } = await env.CHAT_LOG!.prepare(
     `SELECT id, ts, conversation, status, tone, message, reply, ip, country, region, city, network, user_agent,
        came_from, client_language, page, topic, answered
-     FROM messages WHERE ts >= ? ORDER BY id LIMIT 50000`,
+     FROM messages WHERE ts >= ? ORDER BY ts, id LIMIT 50000`,
   )
     .bind(since)
     .all<Row>();
