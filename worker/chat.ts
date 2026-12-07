@@ -3,6 +3,11 @@
 // The browser sends the last few messages; this sends them to OpenAI with Pixel
 // Amir's system prompt and passes the reply back piece by piece, so the bubble
 // can type it out as it arrives. The API key stays here, never in the browser.
+//
+// Pixel Amir fights back (Figma "Pixel Amir fights back · 4 levels"): every reply
+// starts with a tone tag ([ok] / [rude] / [hostile]) that is stripped here and
+// passed on in the X-Pixie-Tone header. The browser counts strikes; on the third
+// strike, or anything hostile, he goes quiet and this visitor is locked out for 2 min.
 import { systemPrompt } from './twin-prompt';
 
 export interface ChatEnv {
@@ -28,6 +33,8 @@ const MAX_CHARS = 500; // per message, same as the input's maxlength
 const SLOW_DOWN = 429; // this visitor is sending too fast
 const NO_REPLY = 502; // OpenAI answered with nothing, twice
 const SLEEPING = 503; // the site-wide limit was hit, or OpenAI refused (credit or key spend limit used up)
+const IGNORING = 423; // he turned his back: the 2-minute lockout after strike 3 or a hostile message
+const LOCK_SECONDS = 120;
 const ATTEMPTS = 2; // a reply can end with no text; one retry usually fixes it
 
 export async function handleChat(request: Request, env: ChatEnv): Promise<Response> {
@@ -43,6 +50,8 @@ export async function handleChat(request: Request, env: ChatEnv): Promise<Respon
   }
 
   const visitor = request.headers.get('CF-Connecting-IP') ?? 'unknown';
+  const lockedFor = await secondsLocked(request, visitor);
+  if (lockedFor > 0) return ignoring(lockedFor);
   if (env.CHAT_VISITOR_LIMIT && !(await env.CHAT_VISITOR_LIMIT.limit({ key: visitor })).success) {
     return new Response(null, { status: SLOW_DOWN });
   }
@@ -51,8 +60,10 @@ export async function handleChat(request: Request, env: ChatEnv): Promise<Respon
     return new Response(null, { status: SLEEPING });
   }
 
-  const turns = readTurns(await request.json().catch(() => null));
+  const payload = await request.json().catch(() => null);
+  const turns = readTurns(payload);
   if (!turns) return new Response(null, { status: 400 });
+  const strikes = readStrikes(payload);
 
   const facts = await env.ASSETS.fetch(new URL('/twin/facts.txt', request.url).toString()).then((r) => r.text());
 
@@ -60,7 +71,10 @@ export async function handleChat(request: Request, env: ChatEnv): Promise<Respon
   const body = JSON.stringify({
     model: MODEL,
     instructions: systemPrompt(facts),
-    input: turns.map((turn) => ({ role: turn.role === 'model' ? 'assistant' : 'user', content: turn.text })),
+    input: [
+      ...turns.map((turn) => ({ role: turn.role === 'model' ? 'assistant' : 'user', content: turn.text })),
+      { role: 'developer', content: `Strikes this visitor already has: ${strikes}.` },
+    ],
     max_output_tokens: 1024,
     reasoning: { effort: 'low' }, // this model rejects 'none'; low keeps replies quick
     store: false, // don't keep visitors' chats on OpenAI's side
@@ -78,14 +92,97 @@ export async function handleChat(request: Request, env: ChatEnv): Promise<Respon
       console.error('openai error', upstream.status, await upstream.text().catch(() => ''));
       return new Response(null, { status: SLEEPING });
     }
-    const reply = await startedReply(upstream.body.pipeThrough(new TextDecoderStream()).pipeThrough(sseToText()));
+    const { tone, rest } = await readTone(upstream.body.pipeThrough(new TextDecoderStream()).pipeThrough(sseToText()));
+    // Third strike or a hostile message: no comeback (don't feed it), just the lockout.
+    if (tone === 'hostile' || (tone === 'rude' && strikes >= 2)) {
+      await rest.cancel();
+      await lock(request, visitor);
+      return ignoring(LOCK_SECONDS);
+    }
+    const reply = await startedReply(rest);
     if (reply) {
       return new Response(reply.pipeThrough(new TextEncoderStream()), {
-        headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' },
+        headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-Pixie-Tone': tone },
       });
     }
   }
   return new Response(null, { status: NO_REPLY });
+}
+
+type Tone = 'ok' | 'rude' | 'hostile';
+const TONE_TAG = /^\s*\[(ok|rude|hostile)\]\s*/i;
+
+// Read the tone tag off the front of the reply. Returns the tone and the rest of the
+// text, without the tag. A reply with no tag counts as ok.
+async function readTone(text: ReadableStream<string>): Promise<{ tone: Tone; rest: ReadableStream<string> }> {
+  const reader = text.getReader();
+  let head = '';
+  let done = false;
+  // The tag is the first thing the model writes; 12 characters is enough to see it whole.
+  while (!done && head.length < 12 && !head.includes(']')) {
+    const next = await reader.read();
+    if (next.done) done = true;
+    else head += next.value;
+  }
+  const match = head.match(TONE_TAG);
+  const tone = (match?.[1].toLowerCase() ?? 'ok') as Tone;
+  // Spaces or a line break after the tag aren't part of the reply.
+  let leftover = (match ? head.slice(match[0].length) : head).trimStart();
+  let started = leftover.length > 0;
+  const rest = new ReadableStream<string>({
+    start(controller) {
+      if (leftover) controller.enqueue(leftover);
+      if (done) controller.close();
+    },
+    async pull(controller) {
+      for (;;) {
+        const { value, done: finished } = await reader.read();
+        if (finished) return controller.close();
+        leftover = started ? value : value.trimStart();
+        if (!leftover) continue;
+        started = true;
+        return controller.enqueue(leftover);
+      }
+    },
+    cancel(reason) {
+      return reader.cancel(reason);
+    },
+  });
+  return { tone, rest };
+}
+
+// The lockout lives in this Cloudflare location's cache for 2 minutes, keyed by IP.
+// No storage to run, and a visitor almost always comes back through the same location.
+interface EdgeCache {
+  match(request: Request): Promise<Response | undefined>;
+  put(request: Request, response: Response): Promise<void>;
+}
+const edgeCache = (): EdgeCache | undefined => (globalThis as { caches?: { default?: EdgeCache } }).caches?.default;
+const lockKey = (request: Request, visitor: string) => new Request(new URL(`/__pixie-lock/${encodeURIComponent(visitor)}`, request.url).toString());
+
+async function lock(request: Request, visitor: string): Promise<void> {
+  const until = Date.now() + LOCK_SECONDS * 1000;
+  await edgeCache()?.put(
+    lockKey(request, visitor),
+    new Response(String(until), { headers: { 'Cache-Control': `max-age=${LOCK_SECONDS}` } }),
+  );
+}
+
+async function secondsLocked(request: Request, visitor: string): Promise<number> {
+  const hit = await edgeCache()?.match(lockKey(request, visitor));
+  if (!hit) return 0;
+  const until = Number(await hit.text());
+  return Math.max(0, Math.ceil((until - Date.now()) / 1000));
+}
+
+function ignoring(seconds: number): Response {
+  return new Response(null, { status: IGNORING, headers: { 'Retry-After': String(seconds), 'Cache-Control': 'no-store' } });
+}
+
+// How many strikes the browser says this visitor has (0, 1 or 2).
+function readStrikes(body: unknown): number {
+  const strikes = Number((body as { strikes?: unknown } | null)?.strikes);
+  return Number.isInteger(strikes) ? Math.min(Math.max(strikes, 0), 2) : 0;
 }
 
 // Wait for the first piece of text before answering the browser, so an empty

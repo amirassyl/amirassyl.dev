@@ -634,8 +634,23 @@ a[data-ripple]:hover {
 .twin-talk,
 .twin-look,
 .twin-wave-a,
-.twin-wave-b {
+.twin-wave-b,
+.twin-smug,
+.twin-shades,
+.twin-back {
   visibility: hidden;
+}
+/* Pixel Amir fights back: strike 1 smug, strike 2 shades, locked out = back turned. */
+.twin.mood-smug .twin-smug,
+.twin.mood-shades .twin-shades,
+.twin.mood-back .twin-back {
+  visibility: visible;
+}
+.twin.mood-back .twin-look,
+.twin.mood-back .twin-blink,
+.twin.mood-back .twin-talk {
+  visibility: hidden;
+  animation: none;
 }
 .twin.blinking .twin-blink,
 .twin.looking .twin-look {

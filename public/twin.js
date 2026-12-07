@@ -2,6 +2,8 @@
 // corner of every page. He breathes and blinks; pressing him makes him wave and
 // opens a chat thread above him. Replies come from /api/chat (the
 // Worker asks OpenAI, in Amir's voice) and are typed out as they stream in.
+// He fights back against rude visitors: a smirk at strike 1, shades at strike 2,
+// and at strike 3 (or anything hostile) he turns his back and the input locks for 2 min.
 // Colours come from the --twin-* tokens in global.css, so night mode needs nothing here.
 (() => {
   // One letter per pixel; '.' is empty. The letters map to colour classes (see PALETTE).
@@ -56,6 +58,26 @@
     talk: [[15, 11, 'm'], [15, 12, 'm']], // smile opens into a little D
     'wave-a': [[19, 18, 'n'], [18, 18, 'n'], [18, 19, 'o'], [17, 19, 'o'], [17, 20, 'S'], [16, 20, 'o'], ...hand(14, 21)], // hand up beside his head
     'wave-b': [[19, 18, 'n'], [18, 18, 'n'], [18, 19, 'o'], [17, 20, 'o'], [16, 21, 'o'], [15, 21, 'o'], ...hand(13, 22)], // hand tipped outward
+    // Strike 1: lids half down and a lopsided smirk.
+    smug: [[11, 7, 'o'], [11, 8, 'o'], [11, 15, 'o'], [11, 16, 'o'], [15, 10, 'S'], [15, 14, 'm']],
+    // Strike 2: dark shades over the glasses, with a glint, and a flat mouth.
+    shades: [
+      ...[5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18].map((x) => [11, x, 'E']), // one dark bar across
+      ...[12, 13].flatMap((y) => [6, 7, 8, 9, 14, 15, 16, 17].map((x) => [y, x, 'E'])), // two flat lenses
+      ...[12, 13].flatMap((y) => [10, 11, 12, 13].map((x) => [y, x, 'S'])), // skin between them
+      ...[7, 8, 15, 16].map((x) => [14, x, 'E']), // lens bottoms
+      [12, 7, 'w'], [12, 15, 'w'],
+      [15, 10, 'S'], [15, 13, 'S'],
+    ],
+    // Strike 3: he turns his back. The face becomes the back of his head; the neck shows below.
+    back: SPRITE.flatMap((row, y) =>
+      [...row].flatMap((letter, x) => {
+        if (y < 5 || y > 16 || letter === '.' || letter === 'K' || letter === 'H' || letter === 'h') return [];
+        if (y === 16) return letter === 'm' ? [[y, x, 'S']] : [];
+        if (letter === 'o' || letter === 'b') return [[y, x, 'K']];
+        return [[y, x, (x * 7 + y * 3) % 11 === 0 ? 'h' : 'H']]; // scattered highlights, like the hair on top
+      }),
+    ),
   };
 
   const GREETING = "Heyy, I'm pixel Amir! ask me anything🫶🏻";
@@ -68,6 +90,13 @@
     503: "I'm sleeping rn😴 come back tmrw!!",
   };
   const NOT_SURE = 'Hmm not sure about that, ask the real me🙏🏻';
+  const PLACEHOLDER = 'Message Amir…';
+
+  // Strikes for rude messages and the lockout, kept for this browser tab.
+  const STRIKES_KEY = 'pixie-strikes';
+  const LOCK_KEY = 'pixie-locked-until';
+  const stored = (key) => Number(sessionStorage.getItem(key)) || 0;
+  let strikes = Math.min(stored(STRIKES_KEY), 2);
 
   const SVG = 'http://www.w3.org/2000/svg';
   const lessMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -104,7 +133,7 @@
       <div class="twin-log" aria-live="polite"></div>
       <div class="twin-chips"></div>
       <form class="twin-form">
-        <input name="message" type="text" autocomplete="off" maxlength="500" placeholder="Message Amir…" aria-label="Message" required />
+        <input name="message" type="text" autocomplete="off" maxlength="500" placeholder="${PLACEHOLDER}" aria-label="Message" required />
         <button type="submit" aria-label="Send">↑</button>
       </form>
       <p class="twin-note">I'm an AI version of Amir. Chats are processed by OpenAI.</p>
@@ -138,6 +167,44 @@
   }
 
   const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+  const submit = form.querySelector('button');
+
+  // His face shows the strikes: smug at 1, shades at 2, back turned while locked out.
+  function setMood() {
+    const lockedOut = stored(LOCK_KEY) > Date.now();
+    root.classList.toggle('mood-back', lockedOut);
+    root.classList.toggle('mood-smug', !lockedOut && strikes === 1);
+    root.classList.toggle('mood-shades', !lockedOut && strikes >= 2);
+  }
+
+  // Locked out: the input shows a countdown and he comes back when it ends, with a clean slate.
+  let lockTimer = 0;
+  function lockOut(seconds) {
+    if (seconds) sessionStorage.setItem(LOCK_KEY, String(Date.now() + seconds * 1000));
+    clearInterval(lockTimer);
+    const tick = () => {
+      const left = Math.ceil((stored(LOCK_KEY) - Date.now()) / 1000);
+      if (left > 0) {
+        const time = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+        input.placeholder = `Pixel Amir is ignoring you · back in ${time}`;
+        input.disabled = true;
+        submit.disabled = true;
+        return;
+      }
+      clearInterval(lockTimer);
+      sessionStorage.removeItem(LOCK_KEY);
+      sessionStorage.removeItem(STRIKES_KEY);
+      strikes = 0;
+      input.placeholder = PLACEHOLDER;
+      input.disabled = busy;
+      submit.disabled = false;
+      setMood();
+    };
+    tick();
+    lockTimer = setInterval(tick, 1000);
+    setMood();
+  }
+  const lockedOut = () => stored(LOCK_KEY) > Date.now();
 
   // Blink every few seconds, at slightly uneven intervals so it looks alive.
   if (!lessMotion) {
@@ -256,9 +323,10 @@
       const response = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: history }),
+        body: JSON.stringify({ messages: history, strikes }),
       });
-      if (response.ok && response.body) return { stream: response.body };
+      if (response.status === 423) return { ignored: Number(response.headers.get('Retry-After')) || 120 };
+      if (response.ok && response.body) return { stream: response.body, tone: response.headers.get('X-Pixie-Tone') };
       return { fallback: FALLBACK[response.status] ?? FALLBACK[503] };
     } catch {
       return { fallback: FALLBACK[503] };
@@ -267,7 +335,7 @@
 
   let busy = false;
   async function send(text) {
-    if (busy || !text) return;
+    if (busy || !text || lockedOut()) return;
     busy = true;
     chips.hidden = true;
     say(text, 'visitor');
@@ -277,7 +345,22 @@
     input.disabled = true;
     const dots = typingDots();
     window.sound?.play('dots');
-    const { stream, fallback } = await ask();
+    const { stream, fallback, tone, ignored } = await ask();
+    if (ignored) {
+      // Strike 3 or a hostile message: no comeback, just "…" and his back.
+      history.pop();
+      dots.remove();
+      say('…', 'twin');
+      window.sound?.play('error');
+      busy = false;
+      lockOut(ignored);
+      return;
+    }
+    if (tone === 'rude') {
+      strikes = Math.min(strikes + 1, 2);
+      sessionStorage.setItem(STRIKES_KEY, String(strikes));
+      setMood();
+    }
     const reply = stream ? await speak(stream, dots) : '';
     if (reply.trim()) {
       history.push({ role: 'model', text: reply });
@@ -296,15 +379,15 @@
     me.setAttribute('aria-expanded', String(isOpen));
     window.sound?.play(isOpen ? 'open' : 'close');
     if (!isOpen) return;
-    wave();
+    if (!lockedOut()) wave();
     if (!log.childElementCount) {
       // Let him finish saying hi before the visitor can type, so the two never overlap.
       history.push({ role: 'model', text: GREETING });
       input.disabled = true;
       busy = true;
       speak(GREETING).then(() => {
-        input.disabled = false;
         busy = false;
+        input.disabled = lockedOut();
         chips.hidden = false;
         input.focus();
       });
@@ -312,6 +395,10 @@
     }
     input.focus();
   }
+
+  // A lockout or strikes from earlier in this tab carry over a page change.
+  if (lockedOut()) lockOut();
+  else setMood();
 
   me.addEventListener('click', () => open(bubble.hidden));
   document.addEventListener('keydown', (event) => {
