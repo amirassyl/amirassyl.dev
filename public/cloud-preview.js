@@ -246,13 +246,21 @@
     if (!frame) frame = requestAnimationFrame(tick);
   };
 
-  // The page steps back while a preview is up; only the hovered project stays sharp.
+  // The page steps back while a project or experience entry is hovered; only that
+  // entry stays sharp. Leaving waits a moment before the page comes back, so
+  // moving down a list never flickers between entries.
   let focused = null;
+  let unfocusTimer = 0;
   const focus = (item) => {
+    clearTimeout(unfocusTimer);
     if (focused) focused.classList.remove('previewed');
     focused = item;
     if (item) item.classList.add('previewed');
     document.documentElement.classList.toggle('previewing', Boolean(item));
+  };
+  const unfocusSoon = () => {
+    clearTimeout(unfocusTimer);
+    unfocusTimer = setTimeout(() => focus(null), 120);
   };
 
   const pickCloud = (src) => {
@@ -292,9 +300,23 @@
       if (active) active.hide();
       last = active ?? last;
       active = null;
-      focus(null);
+      unfocusSoon();
       wake();
     });
+  }
+
+  // Experience entries get the same focus, without a picture.
+  for (const item of document.querySelectorAll('[data-focus]')) {
+    item.addEventListener('pointerenter', () => {
+      if (active) {
+        active.hide();
+        last = active;
+        active = null;
+        wake();
+      }
+      focus(item);
+    });
+    item.addEventListener('pointerleave', unfocusSoon);
   }
   // Scrolling moves the list away from a still pointer; let the cloud go.
   window.addEventListener(

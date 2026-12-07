@@ -897,32 +897,29 @@ a[data-ripple]:hover {
   filter: brightness(var(--mist, 1)) saturate(var(--sat, 1)) drop-shadow(0 10px 24px rgb(0 0 0 / 0.14));
 }
 
-/* While a preview is up, the rest of the home page steps back: it fades and
-   softens, and only the hovered project stays sharp (cloud-preview.js sets
-   html.previewing and li.previewed). */
+/* While a project or experience entry is hovered, the rest of the home page
+   steps back: it fades and softens, and only that entry stays sharp
+   (cloud-preview.js sets html.previewing and li.previewed). */
 .home .twin-slot,
 .home .column > *,
-.home .lists > *,
-.projects > .label,
-.projects li {
+.home .lists .label,
+.home .lists li {
   transition:
     opacity 0.35s ease,
     filter 0.35s ease;
 }
 html.previewing .home .twin-slot,
 html.previewing .home .column > :not(.lists),
-html.previewing .home .lists > :not(.projects),
-html.previewing .projects > .label,
-html.previewing .projects li:not(.previewed) {
+html.previewing .home .lists .label,
+html.previewing .home .lists li:not(.previewed) {
   opacity: 0.45;
   filter: blur(1.2px);
 }
 @media (prefers-reduced-motion: reduce) {
   html.previewing .home .twin-slot,
   html.previewing .home .column > :not(.lists),
-  html.previewing .home .lists > :not(.projects),
-  html.previewing .projects > .label,
-  html.previewing .projects li:not(.previewed) {
+  html.previewing .home .lists .label,
+  html.previewing .home .lists li:not(.previewed) {
     filter: none;
   }
 }

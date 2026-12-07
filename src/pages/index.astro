@@ -46,7 +46,7 @@ const hasVideos = videos.length > 0;
           <ul class="plain">
             {
               experience.map((job) => (
-                <li>
+                <li data-focus>
                   {job.home.href ? (
                     <a class="org title-link" href={job.home.href}>{job.home.org}</a>
                   ) : (
@@ -149,20 +149,24 @@ const hasVideos = videos.length > 0;
     margin: 0;
     padding: 0;
     display: grid;
-    gap: var(--space-3);
+    gap: 0; /* items touch (padding, not gaps), so hovering down a list is continuous */
   }
   .plain li {
     display: grid;
+    padding-block: calc(var(--space-3) / 2);
   }
   .plain .meta {
     margin: 0;
     line-height: 1.4;
   }
-  .links {
-    gap: var(--space-2);
+  .links li {
+    padding-block: var(--space-1);
   }
   .lists :global(.list.compact) {
-    gap: var(--space-2);
+    gap: 0;
+  }
+  .lists :global(.list.compact > li) {
+    padding-block: var(--space-1);
   }
   /* Narrow windows: he stands above the name and the lists stack. */
   @media (max-width: 52rem) {
