@@ -20,6 +20,7 @@ export interface ChatEnv extends ChatLogEnv {
   GEMINI_API_KEY?: string; // still used by the AI Government project (worker/government.ts)
   CHAT_VISITOR_LIMIT?: RateLimiter;
   CHAT_SITE_LIMIT?: RateLimiter;
+  FRIEND_PHRASES?: string; // secret: comma-separated nicknames that turn on friend mode, e.g. "amirkaa"
 }
 
 interface RateLimiter {
@@ -53,10 +54,11 @@ export async function handleChat(request: Request, env: ChatEnv, ctx?: Waiter): 
   if (!turns) return new Response(null, { status: 400 });
   const strikes = readStrikes(payload);
   const meta = readMeta(payload);
+  const friend = isFriend(payload, env.FRIEND_PHRASES);
   const message = turns.at(-1)?.text;
   // Every outcome below is logged, including the ones with no reply.
   const record = (status: number, tone?: string, reply?: string) =>
-    logChat(env, ctx, request, meta, { status, tone, strikes, message, reply });
+    logChat(env, ctx, request, meta, { status, tone, strikes, message, reply, friend });
 
   if (!env.OPENAI_API_KEY) {
     console.error('chat: OPENAI_API_KEY is missing or empty');
@@ -85,7 +87,7 @@ export async function handleChat(request: Request, env: ChatEnv, ctx?: Waiter): 
   // The system prompt goes first and never changes, so OpenAI can cache it (cached input is 20x cheaper).
   const body = JSON.stringify({
     model: MODEL,
-    instructions: systemPrompt(facts),
+    instructions: systemPrompt(facts, friend ? await friendFacts(env) : undefined),
     input: [
       ...turns.map((turn) => ({ role: turn.role === 'model' ? 'assistant' : 'user', content: turn.text })),
       { role: 'developer', content: `Strikes this visitor already has: ${strikes}.` },
@@ -118,7 +120,7 @@ export async function handleChat(request: Request, env: ChatEnv, ctx?: Waiter): 
     }
     const reply = await startedReply(rest);
     if (reply) {
-      const logged = teeReply(reply, ctx, (text) => logChat(env, undefined, request, meta, { status: 200, tone, strikes, message, reply: text }));
+      const logged = teeReply(reply, ctx, (text) => logChat(env, undefined, request, meta, { status: 200, tone, strikes, message, reply: text, friend }));
       return new Response(logged.pipeThrough(new TextEncoderStream()), {
         headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-Pixie-Tone': tone },
       });
@@ -223,6 +225,27 @@ async function startedReply(text: ReadableStream<string>): Promise<ReadableStrea
       return reader.cancel(reason);
     },
   });
+}
+
+// Friend mode is on when any of the visitor's messages so far uses one of the nicknames
+// (case-insensitive, extra trailing letters allowed: "Amirkaaa" counts). Scanning what the
+// browser sends is safe: faking it is no different from typing the nickname.
+function isFriend(body: unknown, phrases?: string): boolean {
+  const names = (phrases ?? '').split(',').map((p) => p.trim()).filter(Boolean);
+  const messages = (body as { messages?: unknown } | null)?.messages;
+  if (!names.length || !Array.isArray(messages)) return false;
+  const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const variants = names.map((name) => `${literal(name)}${literal(name.at(-1)!)}*`); // amirkaa, amirkaaa, ...
+  const pattern = new RegExp(`(?<!\\p{L})(?:${variants.join('|')})(?!\\p{L})`, 'iu'); // whole word only
+  return messages.some((m) => (m as Partial<Turn>)?.role === 'user' && typeof (m as Partial<Turn>).text === 'string' && pattern.test((m as Turn).text));
+}
+
+// The personal facts for friend mode, kept in the private D1 table (never in the repo).
+async function friendFacts(env: ChatEnv): Promise<string> {
+  const row = await env.CHAT_LOG?.prepare("SELECT value FROM private_notes WHERE key = 'friend_facts'")
+    .first<{ value: string }>()
+    .catch(() => null);
+  return row?.value ?? '';
 }
 
 // Accept only a short, well-formed history that ends with the visitor's message.

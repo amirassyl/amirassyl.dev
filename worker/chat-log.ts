@@ -38,6 +38,7 @@ export interface LogEntry {
   strikes?: number;
   message?: string;
   reply?: string;
+  friend?: boolean;
 }
 
 const text = (value: unknown, max = 500) => (typeof value === 'string' && value ? value.slice(0, max) : null);
@@ -62,8 +63,8 @@ export function logChat(env: ChatLogEnv, ctx: Waiter | undefined, request: Reque
   const saving = env.CHAT_LOG.prepare(
     `INSERT INTO messages (ts, conversation, status, tone, strikes, message, reply, ip, country, region, city, postal,
        latitude, longitude, timezone, asn, network, colo, user_agent, accept_language, page, came_from, screen,
-       client_timezone, client_language, cf, headers)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       client_timezone, client_language, cf, headers, friend)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      RETURNING id`,
   )
     .bind(
@@ -94,6 +95,7 @@ export function logChat(env: ChatLogEnv, ctx: Waiter | undefined, request: Reque
       meta.language ?? null,
       JSON.stringify(cf),
       JSON.stringify(headers),
+      entry.friend ? 1 : 0,
     )
     .first<{ id: number }>()
     .then((row) => (row && entry.message ? tagMessage(env, row.id, entry.message, entry.reply) : undefined))
