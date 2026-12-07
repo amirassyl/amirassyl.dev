@@ -35,7 +35,7 @@
   const MEADOW_DEPTH = 0.35; // flowers reach full size and density this far past the edge
 
   const REACH = 46; // px around the pointer in which dots may bloom
-  const SIZE = [14, 26]; // px across an open flower: just past the edge -> deep outside
+  const SIZE = [9, 26]; // px across an open flower: just past the edge -> deep outside
   const OPEN_MS = 75; // per frame while blooming
   const CLOSE_MS = 120; // per frame while closing
   const HOLD_MS = [1800, 4200]; // how long a flower stays open
@@ -149,6 +149,26 @@
   // ---- flowers ---------------------------------------------------------------
   const flowers = new Map(); // "col,row" -> flower
   let raf = 0, outsideSince = 0;
+
+  // ---- wind (sound.js) ---------------------------------------------------------
+  // Pointer movement builds up "energy" that drains away over a couple of seconds;
+  // movement out in the meadow counts double. sound.js turns it into the breeze.
+  const WIND_GAIN = 0.00045; // energy per px moved (inside the oval)
+  const WIND_DRAIN = 1.6; // seconds for the energy to fall to about a third
+  let energy = 0, lastPt = null;
+  addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'touch') return;
+    if (lastPt) {
+      const moved = Math.min(200, Math.hypot(e.clientX - lastPt.x, e.clientY - lastPt.y));
+      const out = reach(e.clientX, e.clientY) > 1 ? 2 : 1;
+      energy = Math.min(1.5, energy + moved * WIND_GAIN * out);
+    }
+    lastPt = { x: e.clientX, y: e.clientY };
+  }, { passive: true });
+  setInterval(() => {
+    energy *= Math.exp(-0.1 / WIND_DRAIN);
+    if (root.dataset.sound === 'on') window.sound?.wind?.(1 - Math.exp(-2 * energy));
+  }, 100);
   const rand = (a, b) => a + Math.random() * (b - a);
 
   addEventListener('pointermove', (e) => {

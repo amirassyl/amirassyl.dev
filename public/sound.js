@@ -7,6 +7,7 @@
 // Voices: Pixel Amir is bubble pops (talk, open, reply, error); the chat's own UI and
 // the day/night switch are foley (dots, send, close, dark, light); the dots
 // gathering into the portrait are a smooth "glass" whoosh. The name ripple is silent on purpose.
+// A soft wind (window.sound.wind) breathes under the flower meadow and grows as the pointer moves.
 (() => {
   const KEY = 'sound';
   const VOLUME = 0.7;
@@ -275,7 +276,85 @@
     noise({ dur: 0.012, peak: 0.02, f: f * 8, q: 3 }); // thumb on metal
   }
 
-  window.sound = { play, talk, entry };
+  // Wind: an endless soft breeze for the flower meadow. meadow.js calls
+  // window.sound.wind(level) about ten times a second with how busy the pointer has
+  // been (0 = still, 1 = sweeping around); at rest it is barely there. Brown noise
+  // through a low "body" filter and a breathier band, with two slow swells for gusts.
+  const WIND = {
+    base: 0.012, // volume with the pointer still: very slight
+    max: 0.16, // volume at full sweep
+    body: [320, 900], // low-pass cutoff, Hz: still -> busy
+    breath: [650, 1900], // band-pass centre, Hz: still -> busy
+    smooth: 0.45, // seconds for the wind to follow a change (time constant)
+  };
+  let wind = null;
+  function windGraph() {
+    if (wind) return wind;
+    const seconds = 6;
+    const buffer = ctx.createBuffer(1, ctx.sampleRate * seconds, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < data.length; i++) {
+      last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; // brown noise: a gentle random walk
+      data[i] = last * 3.5;
+    }
+    const edge = Math.floor(ctx.sampleRate * 0.05); // fade the loop's seam
+    for (let i = 0; i < edge; i++) {
+      data[i] *= i / edge;
+      data[data.length - 1 - i] *= i / edge;
+    }
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.loop = true;
+    const body = ctx.createBiquadFilter();
+    body.type = 'lowpass';
+    body.frequency.value = WIND.body[0];
+    const breath = ctx.createBiquadFilter();
+    breath.type = 'bandpass';
+    breath.frequency.value = WIND.breath[0];
+    breath.Q.value = 0.7;
+    const breathLevel = ctx.createGain();
+    breathLevel.gain.value = 0.45;
+    const swell = ctx.createGain(); // slow gusts ride on top of the level
+    swell.gain.value = 1;
+    for (const [hz, depth] of [[0.09, 0.3], [0.31, 0.12]]) {
+      const lfo = ctx.createOscillator();
+      lfo.frequency.value = hz;
+      const amount = ctx.createGain();
+      amount.gain.value = depth;
+      lfo.connect(amount);
+      amount.connect(swell.gain);
+      lfo.start();
+    }
+    const level = ctx.createGain();
+    level.gain.value = 0;
+    source.connect(body);
+    source.connect(breath);
+    breath.connect(breathLevel);
+    body.connect(swell);
+    breathLevel.connect(swell);
+    swell.connect(level);
+    level.connect(master);
+    source.start();
+    wind = { level, body, breath };
+    return wind;
+  }
+  function windTo(amount) {
+    if (!wind) return;
+    const t = ctx.currentTime;
+    const a = Math.max(0, Math.min(1, amount));
+    const volume = amount < 0 ? 0 : WIND.base + (WIND.max - WIND.base) * a * a;
+    wind.level.gain.setTargetAtTime(volume, t, WIND.smooth);
+    wind.body.frequency.setTargetAtTime(WIND.body[0] + (WIND.body[1] - WIND.body[0]) * a, t, WIND.smooth);
+    wind.breath.frequency.setTargetAtTime(WIND.breath[0] + (WIND.breath[1] - WIND.breath[0]) * a, t, WIND.smooth);
+  }
+  function windLevel(level) {
+    if (!ready()) return;
+    windGraph();
+    windTo(document.hidden ? -1 : level); // silent while the tab is in the background
+  }
+
+  window.sound = { play, talk, entry, wind: windLevel };
 
   // The speaker button in the corner.
   function paint() {
@@ -295,6 +374,7 @@
       // storage blocked: it still works for this page
     }
     paint();
+    if (!on && ctx) windTo(-1); // muting fades the breeze out
     // Made inside the tap, so the browser allows it; the chime tells them it worked.
     if (on && ensure()) ctx.resume().then(() => play('on')).catch(() => {});
   });
