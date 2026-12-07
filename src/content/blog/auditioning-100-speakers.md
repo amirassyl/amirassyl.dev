@@ -1,16 +1,16 @@
 ---
 title: Auditioning 100+ speakers in one sitting
-description: Picking speakers for the summer program's TED-style talks, one minute per student.
+description: Picking speakers for a summer program's TED-style talks, with one minute per student.
 date: 2026-07-28
 tags: [work, yale]
 ---
 
-The other day I auditioned 100+ kids for YYGS Ted Talks, giving each just a minute to prove themselves
+One of the more intense days of my summer at Yale was spent in a theater, auditioning more than a hundred students for the program's TED-style talks. Each of them got one minute.
 
-Due to the amount of speakers, we unfortunately had to turn down most of those who peeked at their gadgets or notes, simply because those who didn't sounded much more prepared and capable
+It took more than two hours. Every student pitched a different topic in a different accent, one after another. Staying fair for that long is harder than it sounds. By the eightieth pitch you have to work to listen as closely as you did to the first.
 
-The process itself was very draining — imagine sitting in a theater for 2+ hours listening to hundreds of introductions of kids' speeches, all of them being on divergent topics and having different accents
+We had many more applicants than slots, so we needed a fast way to narrow things down. In the end, one signal did a lot of the work. Students who looked down at their phones or notes almost always came across as less ready than those who spoke straight to us. We turned most of the note-readers down. That isn't because notes are bad. In one minute, preparation shows up as confidence, and confidence is what the stage needs.
 
-We had to sift through all of them to find the higher potential ones, like 'how does 67 unity communities', 'AI and deepfakes', 'the history of jeans' or one student's speech on how to make classrooms more inclusive based on their own experience
+What was left was a strong, odd mix. There was a talk on AI and deepfakes and one on the history of jeans. One student planned to talk about making classrooms more inclusive, based on their own experience. Finding pitches like that was the best part of the day. Somewhere in two hours of introductions there were talks people would remember.
 
-All in all, it was fun:)
+It was exhausting, but all in all, it was fun.
