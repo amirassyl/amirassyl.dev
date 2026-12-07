@@ -145,6 +145,13 @@
     tone({ t, f, dur: 0.45, peak });
     tone({ t, f: f * 2.01, dur: 0.25, peak: peak * 0.3 });
   };
+  const sparkle = (notes) => {
+    notes.forEach((n, i) => {
+      const f = 1047 * semi(n); // from C6
+      tone({ t: i * 0.055, f, dur: 0.22, peak: 0.05 - i * 0.008, attack: 0.002, wet: 0.35 });
+      tone({ t: i * 0.055, f: f * 2.0, dur: 0.08, peak: 0.012, attack: 0.002 });
+    });
+  };
   const tick = (t = 0, peak = 0.12) => {
     noise({ t, dur: 0.014, peak, type: 'highpass', f: 4200 });
     tone({ t, f: 2300, dur: 0.012, peak: peak * 0.5 });
@@ -205,6 +212,17 @@
       noise({ f: 6000, f2: 900, q: 4, dur: 0.7, attack: 0.25, peak: 0.07, wet: 0.3 });
       tone({ f: 180, f2: 540, dur: 0.6, attack: 0.2, peak: 0.08, lp: 1400 });
     },
+    // Place names: a tiny music-box sparkle, three quick high notes rising.
+    // Each place has its own little chord.
+    place_kz() {
+      sparkle([0, 4, 7]);
+    },
+    place_jp() {
+      sparkle([2, 7, 9]);
+    },
+    place_sf() {
+      sparkle([4, 9, 12]);
+    },
     // Contact links: a tiny glass tick, high and quick, with a breath of echo.
     link() {
       tone({ f: 2093, dur: 0.07, peak: 0.035, attack: 0.002, wet: 0.25 });
@@ -217,7 +235,7 @@
   };
 
   // Shortest time between two plays of the same sound, so hovering back and forth never machine-guns.
-  const MIN_GAP = { gather: 900, link: 35 };
+  const MIN_GAP = { gather: 900, link: 35, place_kz: 400, place_jp: 400, place_sf: 400 };
   // Sounds that mean the chat is no longer waiting, so the typing ticks stop.
   const ENDS_WAIT = new Set(['open', 'reply', 'error', 'close']);
   const lastPlayed = {};

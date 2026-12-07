@@ -7,6 +7,18 @@
   const FLAGS = { kz: '🇰🇿', jp: '🇯🇵', sf: '🌉' };
   const POP_TIME = 1300; // ms before the floating flag is removed (matches the CSS animation)
 
+  // A little sparkle when a place name is hovered (or tapped), unless the chat is
+  // open and the page is blurred behind it.
+  const chatOpen = () => Boolean(document.querySelector('.twin .twin-bubble:not([hidden])'));
+  const chime = (place) => {
+    if (!chatOpen()) window.sound?.play(`place_${place.dataset.place}`);
+  };
+  for (const place of document.querySelectorAll('.place')) {
+    place.addEventListener('pointerenter', (event) => {
+      if (event.pointerType === 'mouse') chime(place);
+    });
+  }
+
   if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
   const lessMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -24,6 +36,7 @@
 
     place.classList.add('lit');
     lit = place;
+    chime(place);
     if (navigator.vibrate) navigator.vibrate(8);
 
     const flag = FLAGS[place.dataset.place];

@@ -252,6 +252,9 @@
   let focused = null;
   let unfocusTimer = 0;
   const finePointer = matchMedia('(hover: hover) and (pointer: fine)');
+  // While the chat with Pixel Amir is open the page is already blurred behind it,
+  // so the lists stay quiet: no picture, no focus, no sound.
+  const chatOpen = () => Boolean(document.querySelector('.twin .twin-bubble:not([hidden])'));
   const focus = (item) => {
     clearTimeout(unfocusTimer);
     if (item && item !== focused && finePointer.matches) {
@@ -278,6 +281,7 @@
 
   for (const item of items) {
     item.addEventListener('pointerenter', (event) => {
+      if (chatOpen()) return;
       pointer.x = event.clientX;
       pointer.y = event.clientY;
       const src = item.dataset.preview;
@@ -313,13 +317,14 @@
   // Contact links tick a little higher than the entries.
   for (const link of document.querySelectorAll('.home .links a')) {
     link.addEventListener('pointerenter', () => {
-      if (finePointer.matches) window.sound?.play('link');
+      if (finePointer.matches && !chatOpen()) window.sound?.play('link');
     });
   }
 
   // Experience entries get the same focus, without a picture.
   for (const item of document.querySelectorAll('[data-focus]')) {
     item.addEventListener('pointerenter', () => {
+      if (chatOpen()) return;
       if (active) {
         active.hide();
         last = active;
