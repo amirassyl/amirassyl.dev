@@ -37,13 +37,17 @@ export async function handleChat(request: Request, env: ChatEnv): Promise<Respon
   const origin = request.headers.get('Origin');
   if (!origin || new URL(origin).host !== new URL(request.url).host) return new Response(null, { status: 403 });
 
-  if (!env.OPENAI_API_KEY) return new Response(null, { status: SLEEPING });
+  if (!env.OPENAI_API_KEY) {
+    console.error('chat: OPENAI_API_KEY is missing or empty');
+    return new Response(null, { status: SLEEPING });
+  }
 
   const visitor = request.headers.get('CF-Connecting-IP') ?? 'unknown';
   if (env.CHAT_VISITOR_LIMIT && !(await env.CHAT_VISITOR_LIMIT.limit({ key: visitor })).success) {
     return new Response(null, { status: SLOW_DOWN });
   }
   if (env.CHAT_SITE_LIMIT && !(await env.CHAT_SITE_LIMIT.limit({ key: 'all' })).success) {
+    console.warn('chat: site-wide rate limit hit');
     return new Response(null, { status: SLEEPING });
   }
 
