@@ -154,7 +154,7 @@
         <input name="message" type="text" autocomplete="off" maxlength="500" placeholder="${PLACEHOLDER}" aria-label="Message" required />
         <button type="submit" aria-label="Send">↑</button>
       </form>
-      <p class="twin-note">I'm an AI version of Amir. Chats are processed by OpenAI and saved so Amir can read them.</p>
+      <p class="twin-note">AI Amir · via OpenAI · chats are saved</p>
     </section>
     <button class="twin-me" type="button" aria-label="Talk to pixel Amir" aria-expanded="false" aria-controls="twin-bubble"></button>
   `;
