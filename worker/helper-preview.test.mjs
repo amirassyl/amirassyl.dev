@@ -99,3 +99,41 @@ test('chat presentation supplies a baseline only for unstyled helpers', () => {
   assert.equal(fallbackHelperStyle('<link href="app.css" rel="stylesheet">'), '');
   assert.equal(fallbackHelperStyle('<STYLE>button {color:teal}</STYLE>'), '');
 });
+
+test('legacy and new standalone jobs preserve their wire shape; chat requests are idempotent within their surface', async () => {
+  const db = new DatabaseSync(':memory:');
+  try {
+    const sql = { exec: (q, ...v) => db.prepare(q).all(...v) };
+    sql.exec(`CREATE TABLE runs (
+      id TEXT PRIMARY KEY, creation_key TEXT UNIQUE, token TEXT NOT NULL, idea TEXT NOT NULL, status TEXT NOT NULL,
+      created INTEGER NOT NULL, seen INTEGER NOT NULL, events TEXT NOT NULL DEFAULT '[]',
+      review TEXT, decision TEXT, error TEXT, zip TEXT)`);
+    const old = crypto.randomUUID(), oldKey = crypto.randomUUID() + crypto.randomUUID();
+    sql.exec("INSERT INTO runs (id,creation_key,idea,token,status,created,seen) VALUES(?,?,?,?,'queued',?,?)",
+      old, oldKey, 'existing', 'old-token', Date.now(), Date.now());
+    const ctx = { storage: { sql } };
+    const queue = new FactoryQueue(ctx);
+    const post = (key, payload) => queue.fetch(new Request('https://example.org/api/factory/runs', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key }, body: JSON.stringify(payload),
+    }));
+    const poll = async () => (await queue.poll({ activeId: null }, Date.now()).json()).job;
+    assert.deepEqual(await poll(), { id: old, idea: 'existing' });
+    assert.equal((await post(oldKey, { idea: 'existing' })).status, 202);
+    assert.equal((await post(oldKey, { idea: 'existing', surface: 'ai-government-chat' })).status, 409);
+    queue.update({ id: old, status: 'done', events: [] }, Date.now());
+    const key = crypto.randomUUID() + crypto.randomUUID();
+    const chat = { idea: 'tracker', surface: 'ai-government-chat' };
+    assert.equal((await post(key, { idea: 'tracker', surface: 'unknown' })).status, 400);
+    const created = await (await post(key, chat)).json();
+    assert.deepEqual(await (await post(key, chat)).json(), created);
+    assert.equal((await post(key, { idea: 'tracker' })).status, 409);
+    assert.equal((await post(key, { ...chat, idea: 'calculator' })).status, 409);
+    // Rehydrating the Durable Object must retain the marker without remigrating data.
+    assert.deepEqual((await new FactoryQueue(ctx).poll({ activeId: null }, Date.now()).json()).job, { id: created.id, ...chat });
+    queue.update({ id: created.id, status: 'done', events: [] }, Date.now());
+    const next = await (await post(crypto.randomUUID() + crypto.randomUUID(), { idea: 'ordinary' })).json();
+    assert.deepEqual(await poll(), { id: next.id, idea: 'ordinary' });
+  } finally {
+    db.close();
+  }
+});

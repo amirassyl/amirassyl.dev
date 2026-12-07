@@ -10,8 +10,9 @@ interface SQL {
 }
 type JsonObject = Record<string, unknown>;
 type Status = 'queued' | 'running' | 'done' | 'failed';
+const chatSurface = 'ai-government-chat';
 interface Run {
-  id: string; token: string; idea: string; status: Status; events: string;
+  id: string; token: string; idea: string; status: Status; events: string; surface: typeof chatSurface | null;
   review: string | null; decision: string | null; error: string | null; zip: string | null;
 }
 const UUID = '[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}';
@@ -155,8 +156,11 @@ export class FactoryQueue {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS runs (
       id TEXT PRIMARY KEY, creation_key TEXT UNIQUE, token TEXT NOT NULL, idea TEXT NOT NULL, status TEXT NOT NULL,
       created INTEGER NOT NULL, seen INTEGER NOT NULL, events TEXT NOT NULL DEFAULT '[]',
-      review TEXT, decision TEXT, error TEXT, zip TEXT
+      review TEXT, decision TEXT, error TEXT, zip TEXT, surface TEXT
     )`);
+    if (![...this.sql.exec<{name:string}>('PRAGMA table_info(runs)')].some(column => column.name === 'surface')) {
+      this.sql.exec('ALTER TABLE runs ADD COLUMN surface TEXT');
+    }
     this.sql.exec('CREATE TABLE IF NOT EXISTS runner (singleton INTEGER PRIMARY KEY, seen INTEGER NOT NULL, active TEXT)');
   }
   async fetch(request: Request) {
@@ -177,12 +181,14 @@ export class FactoryQueue {
     if (path === '/api/factory/runs') {
       if (typeof data.idea !== 'string' || !data.idea.trim() || data.idea.trim().length > 8000)
         return error('Enter an idea of up to 8,000 characters.', 400);
+      if (data.surface !== undefined && data.surface !== chatSurface) return error('Unknown build surface.', 400);
+      const surface = data.surface === chatSurface ? chatSurface : null;
       const key = request.headers.get('Idempotency-Key');
       if (key) {
         if (!/^[a-f0-9-]{72}$/.test(key)) return error('Invalid submission key.', 400);
-        const [prior] = this.sql.exec<Run>('SELECT id,idea,token FROM runs WHERE creation_key=?', key);
-        if (prior) return prior.idea === data.idea.trim() ? response({id:prior.id, token:prior.token}, 202)
-          : error('Use a new submission key for a different idea.', 409);
+        const [prior] = this.sql.exec<Run>('SELECT id,idea,token,surface FROM runs WHERE creation_key=?', key);
+        if (prior) return prior.idea === data.idea.trim() && prior.surface === surface ? response({id:prior.id, token:prior.token}, 202)
+          : error('Use a new submission key for a different build request.', 409);
       }
       const [runner] = this.sql.exec<{seen:number;active:string|null}>('SELECT * FROM runner');
       if (!runner || runner.seen < now - OFFLINE_MS)
@@ -190,7 +196,7 @@ export class FactoryQueue {
       if (runner.active || [...this.sql.exec("SELECT 1 FROM runs WHERE status IN ('queued','running') LIMIT 1")].length)
         return error('The factory is building another project. Try again shortly.', 409);
       const id = crypto.randomUUID(), token = crypto.randomUUID() + crypto.randomUUID();
-      this.sql.exec("INSERT INTO runs(id,creation_key,token,idea,status,created,seen) VALUES(?,?,?,?,'queued',?,?)", id, key, token, data.idea.trim(), now, now);
+      this.sql.exec("INSERT INTO runs(id,creation_key,token,idea,surface,status,created,seen) VALUES(?,?,?,?,?,'queued',?,?)", id, key, token, data.idea.trim(), surface, now, now);
       return response({ id, token }, 202);
     }
     const match = runPath.exec(path);
@@ -240,9 +246,9 @@ export class FactoryQueue {
       this.sql.exec('UPDATE runs SET seen=? WHERE id=?', now, active);
       return response({ job:null, decision:run.decision && JSON.parse(run.decision) });
     }
-    const [job] = this.sql.exec<{id:string;idea:string}>("SELECT id,idea FROM runs WHERE status='queued' LIMIT 1");
+    const [job] = this.sql.exec<Pick<Run, 'id' | 'idea' | 'surface'>>("SELECT id,idea,surface FROM runs WHERE status='queued' LIMIT 1");
     if (job) this.sql.exec("UPDATE runs SET status='running', seen=? WHERE id=?", now, job.id);
-    return response({ job:job ?? null, decision:null });
+    return response({ job: job ? { id: job.id, idea: job.idea, surface: job.surface ?? undefined } : null, decision:null });
   }
   update(data: JsonObject, now: number) {
     if (typeof data.id !== 'string' || !['running','done','failed'].includes(String(data.status)) || !Array.isArray(data.events) || data.events.length > 2500)

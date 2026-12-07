@@ -217,7 +217,7 @@
           +'Use a compact, single-column layout with one clear visual focus on the main action or result. '
           +'Use forest-green ink on warm white, a readable serif heading, simple sans-serif labels, and generous spacing between controls. '
           +'Inputs, results and visible keyboard focus should fit a phone screen.';
-        const response=await (await api(base,null,{idea},key)).json();
+        const response=await (await api(base,null,{idea,surface:'ai-government-chat'},key)).json();
         await follow(panel,{id:response.id,token:response.token,start:Date.now()},service,request);
       }catch(e){panel.replaceChildren(el('p',e.message),button('Try the factory again',start));}
     }
