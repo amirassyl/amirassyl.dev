@@ -43,6 +43,9 @@
   const MAX = 140; // flowers on screen at once
   const SPAWN_PER_MOVE = 2; // at most this many new flowers per pointer event
 
+  // sound.js register per species (flower-1..9): gerbera, hydrangea, pansy, viola,
+  // larkspur, teal hydrangea, blue pansy, white daisy, pink daisy
+  const REGISTER = ['high', 'low', 'mid', 'mid', 'high', 'low', 'mid', 'high', 'high'];
   const sheets = Array.from({ length: SPECIES }, (_, i) => {
     const img = new Image();
     img.src = `${BASE}flower-${i + 1}.webp`;
@@ -149,26 +152,6 @@
   // ---- flowers ---------------------------------------------------------------
   const flowers = new Map(); // "col,row" -> flower
   let raf = 0, outsideSince = 0;
-
-  // ---- wind (sound.js) ---------------------------------------------------------
-  // Pointer movement builds up "energy" that drains away over a couple of seconds;
-  // movement out in the meadow counts double. sound.js turns it into the breeze.
-  const WIND_GAIN = 0.00045; // energy per px moved (inside the oval)
-  const WIND_DRAIN = 1.6; // seconds for the energy to fall to about a third
-  let energy = 0, lastPt = null;
-  addEventListener('pointermove', (e) => {
-    if (e.pointerType === 'touch') return;
-    if (lastPt) {
-      const moved = Math.min(200, Math.hypot(e.clientX - lastPt.x, e.clientY - lastPt.y));
-      const out = reach(e.clientX, e.clientY) > 1 ? 2 : 1;
-      energy = Math.min(1.5, energy + moved * WIND_GAIN * out);
-    }
-    lastPt = { x: e.clientX, y: e.clientY };
-  }, { passive: true });
-  setInterval(() => {
-    energy *= Math.exp(-0.1 / WIND_DRAIN);
-    if (root.dataset.sound === 'on') window.sound?.wind?.(1 - Math.exp(-2 * energy));
-  }, 100);
   const rand = (a, b) => a + Math.random() * (b - a);
 
   addEventListener('pointermove', (e) => {
@@ -197,10 +180,13 @@
     while (free.length && made < SPAWN_PER_MOVE && flowers.size < MAX) {
       const s = free.splice(Math.floor(Math.random() * free.length), 1)[0];
       if (Math.random() > 0.3 + 0.6 * s.depth) continue; // sparser near the edge
+      const kind = Math.floor(Math.random() * sheets.length);
+      window.sound?.bloom?.(REGISTER[kind] || 'mid', s.depth);
       flowers.set(s.key, {
         x: s.x,
         y: s.y,
-        sheet: sheets[Math.floor(Math.random() * sheets.length)],
+        kind,
+        sheet: sheets[kind],
         size: (SIZE[0] + (SIZE[1] - SIZE[0]) * s.depth) * rand(0.8, 1.1),
         angle: rand(0, Math.PI * 2),
         born: performance.now(),
@@ -231,6 +217,10 @@
     for (const [key, f] of flowers) {
       const l = look(f, now);
       if (!l) { flowers.delete(key); continue; }
+      if (!f.closing && now - f.born > OPEN_MS * (FRAMES - 1) + f.hold) {
+        f.closing = true;
+        window.sound?.unbloom?.();
+      }
       const s = f.sheet;
       if (!s.complete || !s.naturalWidth) continue;
       const fw = s.naturalWidth / FRAMES, fh = s.naturalHeight;
