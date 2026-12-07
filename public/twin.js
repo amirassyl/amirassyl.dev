@@ -417,6 +417,24 @@
     input.focus();
   }
 
+  // Sound starts muted, so after hi he points at it once: a tap on his line turns it on.
+  // It only lives on screen, so it is never sent to the model as part of the chat.
+  function nudgeSound() {
+    const toggle = document.querySelector('.sound-toggle');
+    if (!toggle || document.documentElement.dataset.sound === 'on') return;
+    const line = say('psst, sound is off. ', 'twin');
+    line.classList.add('twin-nudge');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'twin-nudge-on';
+    button.textContent = 'turn it on 🔊';
+    button.addEventListener('click', () => {
+      if (document.documentElement.dataset.sound !== 'on') toggle.click(); // inside the tap, so the browser lets it play
+      line.textContent = 'there we go 🔊';
+    });
+    line.append(button);
+  }
+
   function open(isOpen) {
     bubble.hidden = !isOpen;
     me.setAttribute('aria-expanded', String(isOpen));
@@ -432,6 +450,7 @@
         busy = false;
         input.disabled = lockedOut();
         chips.hidden = false;
+        nudgeSound();
         input.focus();
       });
       return;

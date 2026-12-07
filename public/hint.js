@@ -6,7 +6,7 @@
   const KEY = 'hinted';
   const TEXT = 'Try pointing at things';
   const TEXT_TOUCH = 'Try tapping things';
-  const TEXT_SOUND = 'Sound is off, top right';
+  const TEXT_SOUND = 'Sound is off, next to my name';
   const DELAY = 1200; // ms after the page is ready before the hint appears
   const STAY = 12000; // ms it stays if nothing is hovered
   const MIN_SHOWN = 2500; // ms it stays at least, even if they point at something straight away

@@ -2,6 +2,7 @@
 import Base from '../layouts/Base.astro';
 import ProjectList from '../components/ProjectList.astro';
 import Ripple from '../components/Ripple.astro';
+import Corner from '../components/Corner.astro';
 import { site, experience } from '../data/site';
 import { getListedProjects } from '../lib/content';
 import { videos } from '../data/videos';
@@ -18,9 +19,12 @@ const hasVideos = videos.length > 0;
       <span class="twin-hi" aria-hidden="true">say hi :)</span>
     </div>
     <div class="column">
-      <h1 class="name ripple-big" aria-label={site.shortName} data-me data-ripple data-ripple-stagger="45">
-        <Ripple text={site.shortName} />
-      </h1>
+      <div class="head">
+        <h1 class="name ripple-big" aria-label={site.shortName} data-me data-ripple data-ripple-stagger="45">
+          <Ripple text={site.shortName} />
+        </h1>
+        <Corner inline />
+      </div>
       <p class="intro">
         I study Computational Sciences{' '}
         <a href="https://www.minerva.edu/about/" rel="noopener" aria-label="@Minerva University" data-ripple><Ripple text="@Minerva University" /></a>{' '}
@@ -62,6 +66,7 @@ const hasVideos = videos.length > 0;
         <section>
           <h2 class="label">Contact</h2>
           <ul class="plain links">
+            <li><a class="title-link" href="https://drive.google.com/file/d/1IizcpX3maw3DvW2PrZA5tQYSRP_Glcxi/view?usp=sharing" target="_blank" rel="noopener">CV ↗</a></li>
             <li><a class="title-link" href={`mailto:${site.email}`}>Email</a></li>
             <li><a class="title-link" href={site.links.linkedin} rel="noopener">LinkedIn</a></li>
             <li><a class="title-link" href={site.links.github} rel="noopener">GitHub</a></li>
@@ -114,9 +119,17 @@ const hasVideos = videos.length > 0;
   .twin-slot:has(.twin-bubble:not([hidden])) .twin-hi {
     visibility: hidden;
   }
+  /* The name, with the sound and day/night switches at the far end of its line. */
+  .head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    margin: 0 0 var(--space-5);
+  }
   .name {
     font-size: var(--text-base);
-    margin: 0 0 var(--space-5);
+    margin: 0;
     width: fit-content;
     cursor: default;
   }

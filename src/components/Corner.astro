@@ -1,0 +1,101 @@
+---
+interface Props {
+  /** Sit in the page's own layout (home: on the name line) instead of pinned at the top. */
+  inline?: boolean;
+  /** The page uses the wide column. */
+  wide?: boolean;
+}
+const { inline = false, wide = false } = Astro.props;
+---
+
+<div class:list={['corner', { inline, wide }]}>
+  <button class="sound-toggle" type="button" aria-label="Turn sound on" aria-pressed="false">
+    <svg class="muted" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+      <path d="M11 5 6.5 9h-3v6h3L11 19Z" />
+      <path d="m16 9.5 5 5M21 9.5l-5 5" />
+    </svg>
+    <svg class="loud" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+      <path d="M11 5 6.5 9h-3v6h3L11 19Z" />
+      <path d="M15.5 9a4.2 4.2 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11" />
+    </svg>
+  </button>
+  <button class="theme-toggle" type="button" aria-label="Switch to night mode" aria-pressed="false">
+    <svg class="moon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+      <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" />
+    </svg>
+    <svg class="sun" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8" />
+    </svg>
+  </button>
+</div>
+
+<style>
+  /* Sound and the day/night switch. Inner pages pin them at the top, by the right edge of the column;
+     the home page puts them on the line with the name (inline). */
+  .corner {
+    position: fixed;
+    top: var(--space-4);
+    /* The right edge of the content column (not the window), so they are in reach on a wide screen. */
+    right: max(var(--space-4), calc((100vw - var(--corner-span)) / 2 - 0.5rem));
+    z-index: 5;
+    display: flex;
+    gap: var(--space-1);
+  }
+  .sound-toggle,
+  .theme-toggle {
+    display: grid;
+    place-items: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: var(--muted);
+    cursor: pointer;
+    transition: color var(--transition);
+  }
+  .sound-toggle:hover,
+  .theme-toggle:hover {
+    color: var(--text);
+  }
+  .corner svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  /* The speaker is crossed out while sound is off and gives off waves while it is on. */
+  .sound-toggle .loud,
+  :global([data-sound='on']) .sound-toggle .muted {
+    display: none;
+  }
+  :global([data-sound='on']) .sound-toggle .loud {
+    display: block;
+  }
+  /* Show the moon by day (press for night) and the sun by night. */
+  .theme-toggle .sun,
+  :global([data-theme='dark']) .theme-toggle .moon {
+    display: none;
+  }
+  :global([data-theme='dark']) .theme-toggle .sun {
+    display: block;
+  }
+  .corner {
+    --corner-span: var(--measure);
+  }
+  .corner.wide {
+    --corner-span: var(--measure-wide);
+  }
+  .corner.inline {
+    position: static;
+    margin-right: -0.5rem; /* the icons' own padding, so the glyphs line up with the text edge */
+  }
+  @media print {
+    .corner {
+      display: none;
+    }
+  }
+</style>
