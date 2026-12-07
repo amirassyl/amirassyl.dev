@@ -952,8 +952,8 @@ html.previewing .cursor-trail {
 }
 html:has(.twin-inline .twin-bubble:not([hidden])) .home .column,
 html:has(.twin:not(.twin-inline) .twin-bubble:not([hidden])) #main {
-  filter: blur(1.5px);
-  opacity: 0.85;
+  filter: blur(3px);
+  opacity: 0.6;
 }
 @media (prefers-reduced-motion: reduce) {
   html:has(.twin-inline .twin-bubble:not([hidden])) .home .column,
