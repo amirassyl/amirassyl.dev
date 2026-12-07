@@ -167,10 +167,9 @@
       pop(500);
       pop(750, 0.09);
     },
-    reply() {
-      bell(988);
-      bell(1319, 0.11);
-    },
+    // A finished reply makes no sound of its own; the typing pops are enough.
+    // Still played, so it stops the waiting dots.
+    reply() {},
     error() {
       pop(260, 0, 0.3, 0.12);
       pop(220, 0.14, 0.3, 0.14);
