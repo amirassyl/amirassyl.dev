@@ -18,8 +18,10 @@
 
   const NS = 'http://www.w3.org/2000/svg';
   const W = 360; // preview width in CSS pixels; height follows the image
-  const IN_MS = 1100;
-  const OUT_MS = 1300;
+  const IN_MS = 520;
+  const OUT_MS = 560;
+  const SWAP_IN_MS = 260; // switching projects: the new picture underneath comes up fast
+  const SWAP_OUT_MS = 420; // ...while the old one breaks apart on top of it
   const CONTRAST = 7; // steepness of the noise-to-alpha ramp: higher = crisper cloud edges
 
   const el = (name, attrs, parent) => {
@@ -109,16 +111,20 @@
     document.body.appendChild(box);
 
     const cloud = {
+      box,
       src: null,
       p: 0, // visible amount: 0 = gone, 1 = whole
       from: 0,
       target: 0,
       start: 0,
       leaving: false,
+      swap: false, // part of a hand-over between two projects
+      follow: true, // keeps gliding with the pointer
+      ms: IN_MS,
       height: W * 0.625,
       pos: { x: 0, y: 0 }, // top-left corner; glides toward the pointer, so the picture floats
 
-      show(src, near) {
+      show(src, near, swap = false) {
         if (this.src !== src) {
           this.src = src;
           image.setAttribute('href', src);
@@ -137,11 +143,22 @@
           this.pos.x = start.x;
           this.pos.y = start.y;
         }
-        box.style.zIndex = String(++layer);
+        if (swap) {
+          // Under the outgoing picture, already mostly there: the old one's holes
+          // open straight onto it, so the change reads as one picture turning over.
+          box.style.zIndex = String(layer - 1);
+          this.p = Math.max(this.p, 0.55);
+        } else {
+          box.style.zIndex = String(++layer);
+        }
         box.classList.add('on');
+        this.swap = swap;
+        this.follow = true;
         this.go(1);
       },
-      hide() {
+      hide(swap = false) {
+        this.swap = swap;
+        this.follow = swap; // in a hand-over it travels with the new one
         if (this.target !== 0) this.go(0);
       },
       go(value) {
@@ -149,6 +166,8 @@
         this.target = value;
         this.start = performance.now();
         this.leaving = value === 0;
+        // Fixed when the tween starts, so changing modes mid-way never makes it jump.
+        this.ms = this.swap ? (this.leaving ? SWAP_OUT_MS : SWAP_IN_MS) : this.leaving ? OUT_MS : IN_MS;
       },
       busy() {
         return this.p > 0 || this.target > 0;
@@ -156,20 +175,20 @@
 
       step(now) {
         const rising = this.target > this.from;
-        const t = Math.min(1, (now - this.start) / (rising ? IN_MS : OUT_MS));
+        const t = Math.min(1, (now - this.start) / this.ms);
         this.p = this.from + (this.target - this.from) * (rising ? easeInOut(t) : easeOut(t));
         // While it disperses it stays where it was, so it breaks up in place.
         let gap = 0;
-        if (!this.leaving) {
+        if (this.follow) {
           const goal = this.spot();
-          this.pos.x += (goal.x - this.pos.x) * 0.16;
-          this.pos.y += (goal.y - this.pos.y) * 0.16;
+          this.pos.x += (goal.x - this.pos.x) * 0.22;
+          this.pos.y += (goal.y - this.pos.y) * 0.22;
           gap = Math.abs(goal.x - this.pos.x) + Math.abs(goal.y - this.pos.y);
         }
         box.style.transform = `translate3d(${this.pos.x.toFixed(1)}px, ${this.pos.y.toFixed(1)}px, 0)`;
         this.render();
         if (t >= 1 && this.p === 0) box.classList.remove('on');
-        return t < 1 || gap > 0.5;
+        return t < 1 || (!this.leaving && gap > 0.5);
       },
 
       // Where the picture wants to be: below right of the pointer, flipped to the
@@ -196,7 +215,9 @@
         // The vapour is a step ahead of the picture and only shows mid-transition.
         const pv = Math.min(1, p + 0.3);
         vapourRamp.setAttribute('values', `0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  ${CONTRAST * 0.6} 0 0 0 ${offsetAt(pv).toFixed(3)}`);
-        vapourAlpha.setAttribute('slope', (0.95 * Math.sin(Math.PI * Math.min(1, p * 1.15))).toFixed(3));
+        // Less vapour in a hand-over, so the change does not flash white.
+        const vapour = this.swap ? 0.35 : 0.95;
+        vapourAlpha.setAttribute('slope', (vapour * Math.sin(Math.PI * Math.min(1, p * 1.15))).toFixed(3));
         warp.setAttribute('scale', ((this.leaving ? 95 : 55) * q).toFixed(1));
         haze.setAttribute('stdDeviation', (5 * q * q).toFixed(2));
         drift.setAttribute('dx', this.leaving ? (70 * q).toFixed(1) : 0);
@@ -240,11 +261,12 @@
       const src = item.dataset.preview;
       const previous = active ?? last;
       const cloud = pickCloud(src);
-      if (previous && previous !== cloud) previous.hide();
-      // The new picture forms where the old one is (if it is still visible), then
-      // glides to the pointer.
+      // The new picture starts exactly where the old one is (if it is still
+      // visible); both then glide to the pointer together.
       const handOver = previous && previous !== cloud && previous.p > 0.25;
-      cloud.show(src, handOver ? previous.pos : null);
+      if (previous && previous !== cloud) previous.hide(handOver);
+      if (handOver) previous.box.style.zIndex = String(++layer);
+      cloud.show(src, handOver ? { ...previous.pos } : null, handOver);
       active = cloud;
       wake();
     });
