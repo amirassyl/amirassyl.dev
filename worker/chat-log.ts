@@ -1,17 +1,22 @@
 // Pixel Amir's chat log: every message, his reply, and what the request tells us
 // about the sender (IP, location, network, device, where they came from). Stored in
 // D1 (database "pixie-chats", schema in migrations/) with no expiry.
+// Analytics over it live at /pixie-log/stats (worker/chat-stats.ts).
 // Amir reads it at /pixie-log, behind a password (Worker secret CHAT_LOG_PASSWORD).
 // The chat note tells visitors their messages are saved.
+
+import { chatStats } from './chat-stats';
 
 interface D1Statement {
   bind(...values: unknown[]): D1Statement;
   run(): Promise<unknown>;
+  first<T>(): Promise<T | null>;
   all<T>(): Promise<{ results: T[] }>;
 }
 export interface ChatLogEnv {
   CHAT_LOG?: { prepare(sql: string): D1Statement };
   CHAT_LOG_PASSWORD?: string;
+  OPENAI_API_KEY?: string; // also used to tag each message's topic (see tagMessage)
 }
 export interface Waiter {
   waitUntil(promise: Promise<unknown>): void;
@@ -58,7 +63,8 @@ export function logChat(env: ChatLogEnv, ctx: Waiter | undefined, request: Reque
     `INSERT INTO messages (ts, conversation, status, tone, strikes, message, reply, ip, country, region, city, postal,
        latitude, longitude, timezone, asn, network, colo, user_agent, accept_language, page, came_from, screen,
        client_timezone, client_language, cf, headers)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     RETURNING id`,
   )
     .bind(
       new Date().toISOString(),
@@ -89,10 +95,56 @@ export function logChat(env: ChatLogEnv, ctx: Waiter | undefined, request: Reque
       JSON.stringify(cf),
       JSON.stringify(headers),
     )
-    .run()
+    .first<{ id: number }>()
+    .then((row) => (row && entry.message ? tagMessage(env, row.id, entry.message, entry.reply) : undefined))
     .catch((error) => console.error('chat log: save failed', String(error)));
   if (ctx) ctx.waitUntil(saving);
   return saving;
+}
+
+// ---------------------------------------------------------------------------
+// Topic tags for the stats page: a tiny model reads the message (and the reply) and says
+// what it was about and whether Pixel Amir could answer. Runs after the save, in the
+// background, so it never slows a reply; failures just leave the row untagged.
+
+export const TOPICS = ['projects', 'experience', 'education', 'contact', 'skills', 'personal', 'pixie', 'small talk', 'rude', 'other'] as const;
+const TAG_MODEL = 'gpt-6-luna';
+const TAG_PROMPT = `You label messages that visitors sent to "Pixel Amir", an AI chatbot version of Amir (a student and software engineer) on his personal website.
+Reply with exactly one line: <topic>|<answered>
+topic, one of:
+- projects: his projects, things he built, demos, code
+- experience: jobs, internships, roles, research positions
+- education: Minerva University, studies, classes
+- contact: how to reach him, hiring, CV, availability, internships offers, collaboration
+- skills: tech stack, languages, tools, what he is good at
+- personal: hobbies, life, where he lives, age, background, opinions
+- pixie: questions about the chatbot itself (are you real, are you AI, how do you work)
+- small talk: greetings, thanks, jokes, chit-chat with no real question
+- rude: insults, trolling, hostility
+- other: anything else
+answered: yes if the reply actually answered the question; no if the reply dodged or said it didn't know (e.g. "not sure, ask the real me"); n/a for small talk, rude, or when there is no reply.`;
+
+export async function tagMessage(env: ChatLogEnv, id: number, message: string, reply?: string | null): Promise<void> {
+  if (!env.CHAT_LOG || !env.OPENAI_API_KEY) return;
+  const response = await fetch('https://api.openai.com/v1/responses', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${env.OPENAI_API_KEY}` },
+    body: JSON.stringify({
+      model: TAG_MODEL,
+      instructions: TAG_PROMPT,
+      input: `Visitor: ${message.slice(0, 500)}\nPixel Amir: ${(reply ?? '(no reply)').slice(0, 800)}`,
+      max_output_tokens: 400,
+      reasoning: { effort: 'low' },
+      store: false,
+    }),
+  });
+  if (!response.ok) return console.warn('chat log: tagging failed', response.status);
+  const data = (await response.json()) as { output?: { content?: { type?: string; text?: string }[] }[] };
+  const line = data.output?.flatMap((item) => item.content ?? []).find((part) => part.type === 'output_text')?.text ?? '';
+  const [topicRaw, answeredRaw] = line.trim().toLowerCase().split('|').map((part) => part.trim());
+  const topic = (TOPICS as readonly string[]).includes(topicRaw) ? topicRaw : 'other';
+  const answered = ['yes', 'no', 'n/a'].includes(answeredRaw) ? answeredRaw : 'n/a';
+  await env.CHAT_LOG.prepare('UPDATE messages SET topic = ?, answered = ? WHERE id = ?').bind(topic, answered, id).run();
 }
 
 // Copy a reply stream to the visitor while collecting its text, then log it when it ends
@@ -188,8 +240,8 @@ const escape = (value: unknown) =>
 
 const STATUS: Record<number, string> = { 200: '', 423: 'ignored (locked out)', 429: 'too fast', 502: 'no reply', 503: 'sleeping' };
 
-function device(ua: string | null): string {
-  if (!ua) return '';
+export function device(ua: string | null): string {
+  if (!ua) return 'unknown';
   const os = /iPhone|iPad/.test(ua) ? 'iOS' : /Android/.test(ua) ? 'Android' : /Mac OS X/.test(ua) ? 'macOS' : /Windows/.test(ua) ? 'Windows' : /Linux/.test(ua) ? 'Linux' : 'other';
   const browser = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : /curl|bot|spider|crawl/i.test(ua) ? 'bot/script' : 'other';
   return `${browser} on ${os}`;
@@ -260,18 +312,20 @@ function page(rows: Row[], total: number): string {
   .visitor { font-weight: 600; margin: .25rem 0; } .pixie { margin: 0 0 .5rem 5em; } .note { margin: 0 0 .5rem 5em; font-size: 12px; }
   .tag { font-size: 11px; padding: 0 .4em; border-radius: 4px; } .rude { background: #f5a62340; } .hostile { background: #e5484d40; }
 </style></head><body>
-<header><h1>Pixie log</h1><span class="muted">${total} messages in total · showing the latest ${rows.length} from ${people} IPs · <a href="?format=csv">download everything (CSV)</a></span></header>
+<header><h1>Pixie log <a href="/pixie-log/stats" style="font-size:16px;font-weight:400;margin-left:.75rem">Stats ›</a></h1><span class="muted">${total} messages in total · showing the latest ${rows.length} from ${people} IPs · <a href="?format=csv">download everything (CSV)</a></span></header>
 ${sections || '<p class="muted">No messages yet.</p>'}
 </body></html>`;
 }
 
-export async function handleChatLog(request: Request, env: ChatLogEnv): Promise<Response> {
+export async function handleChatLog(request: Request, env: ChatLogEnv, ctx?: Waiter): Promise<Response> {
   // Without a password set, the page doesn't exist.
   if (!env.CHAT_LOG || !env.CHAT_LOG_PASSWORD) return new Response('Not found', { status: 404 });
   if (!(await passwordOk(request, env.CHAT_LOG_PASSWORD))) {
     return new Response('Password required', { status: 401, headers: { ...PRIVATE, 'WWW-Authenticate': 'Basic realm="Pixie log", charset="UTF-8"' } });
   }
   const url = new URL(request.url);
+  if (url.pathname === '/pixie-log/stats') return chatStats(request, env, ctx, PRIVATE);
+  if (url.pathname !== '/pixie-log') return new Response('Not found', { status: 404, headers: PRIVATE });
   if (url.searchParams.get('format') === 'csv') {
     const { results } = await env.CHAT_LOG.prepare(`SELECT ${COLUMNS} FROM messages ORDER BY id`).all<Row>();
     return new Response(csv(results), {

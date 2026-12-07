@@ -29,7 +29,7 @@ export default {
     if (url.pathname.startsWith('/api/helper-preview/')) return handleFactory(request, env);
     if (url.pathname.startsWith('/api/factory/')) return handleFactory(request, env);
     if (url.pathname === '/api/chat') return handleChat(request, env, ctx);
-    if (url.pathname === '/pixie-log') return handleChatLog(request, env); // private, password-protected
+    if (url.pathname === '/pixie-log' || url.pathname.startsWith('/pixie-log/')) return handleChatLog(request, env, ctx); // private, password-protected
     if (url.pathname === '/o') return handleObsidian(url);
 
     const asset = await env.ASSETS.fetch(request);
