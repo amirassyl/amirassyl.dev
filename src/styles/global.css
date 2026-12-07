@@ -672,6 +672,12 @@ a[data-ripple]:hover {
 }
 
 /* The chat: a thread of bubbles floating over the page, no box around it. */
+.twin-line a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  overflow-wrap: anywhere;
+}
 .twin-bubble {
   width: min(20rem, calc(100vw - 2 * var(--gutter)));
   display: flex;

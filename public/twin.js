@@ -249,6 +249,31 @@
     log.scrollTop = log.scrollHeight;
   };
 
+  // His replies can carry links (the booking page, email, LinkedIn): turn them into real
+  // links, built as elements so nothing from the reply is ever read as HTML.
+  const LINK = /(https?:\/\/[\w\-./?=&%#:~+@]+|[\w.+-]+@[\w-]+(?:\.[\w-]+)+)/g; // plain URL characters only, so a trailing emoji stays outside
+  function setText(element, text) {
+    element.replaceChildren();
+    for (const part of text.split(LINK)) {
+      if (!part) continue;
+      if (!LINK.test(part)) {
+        element.append(part);
+        continue;
+      }
+      LINK.lastIndex = 0;
+      const [, address, trailing] = part.match(/^(.*?)([.,!?)…]*)$/u);
+      const link = document.createElement('a');
+      link.href = address.includes('@') && !address.startsWith('http') ? `mailto:${address}` : address;
+      link.textContent = address;
+      if (address.startsWith('http')) {
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+      }
+      element.append(link, trailing);
+    }
+    LINK.lastIndex = 0;
+  }
+
   function say(text, from) {
     const line = document.createElement('p');
     line.className = `twin-line from-${from}`;
@@ -301,7 +326,7 @@
       if (bursts.length) dots?.remove();
       bursts.forEach((burst, i) => {
         lines[i] ??= say('', 'twin');
-        lines[i].textContent = burst;
+        setText(lines[i], burst);
       });
       scrollDown();
     };
