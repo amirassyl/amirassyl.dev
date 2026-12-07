@@ -36,7 +36,7 @@
   const defs = el('defs', {}, svg);
   const filter = el(
     'filter',
-    { id: 'cloud-preview-filter', x: '-15%', y: '-15%', width: '130%', height: '130%', 'color-interpolation-filters': 'sRGB' },
+    { id: 'cloud-preview-filter', x: '0%', y: '0%', width: '100%', height: '100%', 'color-interpolation-filters': 'sRGB' },
     defs,
   );
   const turbulence = el(
@@ -71,7 +71,10 @@
   const merge = el('feMerge', { result: 'cloud' }, filter);
   el('feMergeNode', { in: 'vapour' }, merge);
   el('feMergeNode', { in: 'picture' }, merge);
-  const haze = el('feGaussianBlur', { in: 'cloud', stdDeviation: 0 }, filter);
+  const haze = el('feGaussianBlur', { in: 'cloud', stdDeviation: 0, result: 'hazy' }, filter);
+  // Keep the cloud inside the picture's own rounded frame, so it forms and
+  // disperses at exactly the size the finished picture has.
+  el('feComposite', { in: 'hazy', in2: 'SourceAlpha', operator: 'in' }, filter);
   const clip = el('clipPath', { id: 'cloud-preview-clip' }, defs);
   const clipRect = el('rect', { x: 0, y: 0, width: W, height: W * 0.625, rx: 10 }, clip);
   const group = el('g', { filter: 'url(#cloud-preview-filter)' }, svg);
@@ -141,7 +144,7 @@
       drift.setAttribute('dx', leaving ? (70 * q).toFixed(1) : 0);
       drift.setAttribute('dy', leaving ? (-35 * q).toFixed(1) : 0);
       const lift = leaving ? -16 * q : 6 * q;
-      const scale = leaving ? 1 + 0.05 * q : 0.94 + 0.06 * p;
+      const scale = 1;
       box.style.setProperty('--lift', `${lift.toFixed(1)}px`);
       box.style.setProperty('--scale', scale.toFixed(3));
       // While it is thin the picture is washed out and pale, like vapour.
@@ -164,11 +167,14 @@
     const ms = target > from ? IN_MS : OUT_MS;
     const t = Math.min(1, (now - start) / ms);
     p = from + (target - from) * (target > from ? easeInOut(t) : easeOut(t));
-    at.x += (pointer.x - at.x) * 0.16;
-    at.y += (pointer.y - at.y) * 0.16;
+    // While it disperses it stays where it was, so it breaks up in place.
+    if (!leaving) {
+      at.x += (pointer.x - at.x) * 0.16;
+      at.y += (pointer.y - at.y) * 0.16;
+    }
     place();
     render();
-    if (t < 1 || Math.abs(pointer.x - at.x) + Math.abs(pointer.y - at.y) > 0.5) {
+    if (t < 1 || (!leaving && Math.abs(pointer.x - at.x) + Math.abs(pointer.y - at.y) > 0.5)) {
       frame = requestAnimationFrame(tick);
     } else {
       frame = 0;

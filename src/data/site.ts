@@ -61,14 +61,6 @@ export const experience: Role[] = [
     ],
   },
   {
-    org: 'Yale University',
-    role: 'Yale Young Global Scholars Program Fellow',
-    period: 'Jun 2026 – Aug 2026',
-    points: [
-      'Mentored 750+ international high-school students across three academic sessions and coordinated campus-wide programming, including a competitive speaker series.',
-    ],
-  },
-  {
     org: 'xCellence Robotics',
     role: 'Programmer, FIRST Robotics Team',
     period: 'Sep 2023 – Jun 2024',

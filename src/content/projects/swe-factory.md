@@ -2,7 +2,7 @@
 title: SWE Factory
 summary: "Eight AI agents take an app idea from spec to tested release. You approve the spec; they do the rest."
 metaDescription: "A software factory of eight AI agents (PM, architect, designer, two engineers, QA, reviewer, release) that turns an app idea into a tested, downloadable app."
-context: c0mpiled-15 hackathon, Shibuya
+context: c0mpiled-15 hackathon, Shibuya · with Lois Leung
 period: December 2026
 stack: [TypeScript, Node.js, Codex, Claude Agent SDK, Playwright, Git worktrees, Cloudflare Workers]
 repo: https://github.com/amirassyl/swe-factory
@@ -12,6 +12,8 @@ imageAlt: "Scramble dashboard: a pixel-art office where eight agents sit at labe
 order: 1
 featured: true
 ---
+
+Built with [Lois Leung](https://www.linkedin.com/in/leung-ching-hei-lois/) at the c0mpiled-15 hackathon in Shibuya.
 
 ## How it works
 
