@@ -1,97 +1,73 @@
 ---
 import Base from '../layouts/Base.astro';
 import ProjectList from '../components/ProjectList.astro';
-import PostList from '../components/PostList.astro';
 import Ripple from '../components/Ripple.astro';
 import { site, experience } from '../data/site';
-import { getProjects, getPosts } from '../lib/content';
+import { getProjects } from '../lib/content';
 import { videos } from '../data/videos';
 import { fileVersion } from '../lib/assets';
 
 const projects = await getProjects();
-const posts = (await getPosts()).slice(0, 5);
 // The link to the videos page appears once there is at least one video to show.
 const hasVideos = videos.length > 0;
 ---
 
 <Base>
-  <div class="wrap page">
-    <h1 class="name ripple-big" aria-label={site.shortName} data-me data-ripple data-ripple-stagger="45">
-      <Ripple text={site.shortName} />
-    </h1>
-    <div class="intro">
-      <p>
-        I study Computational Sciences{' '}
-        <a href="https://www.minerva.edu/about/" rel="noopener" aria-label="@Minerva University" data-ripple>
-          <Ripple text="@Minerva University" />
-        </a>
-        , and I move countries every year. This year
-        that's <span class="place" data-place="jp">Japan</span>, and I'm currently in{' '}
-        <span class="place" data-place="jp">Tokyo</span>.
-      </p>
-      <p>
-        Last year I built the front end of an exhibit prototype for the Exploratorium. 
-        It talks you through your emotions (<a href="https://elevenlabs.io/conversational-ai" rel="noopener" aria-label="@ElevenLabs" data-ripple><Ripple text="@ElevenLabs" /></a>), 
-        and then guides you through yoga poses (<a href="https://developers.google.com/edge/mediapipe/solutions/vision/pose_landmarker" rel="noopener" aria-label="@MediaPipe" data-ripple><Ripple text="@MediaPipe" /></a>). 
-        Before that I wrote C++ for a robotics team in <span class="place" data-place="kz">Kazakhstan</span>, where I'm from.
-      </p>
-      <p>
-        This month I built{' '}
-        <a href="/projects/swe-factory/" aria-label="SWE Factory" data-ripple><Ripple text="SWE Factory" /></a>
-        {' '}with{' '}
-        <a href="https://www.linkedin.com/in/leung-ching-hei-lois/" rel="noopener" aria-label="Lois Leung" data-ripple><Ripple text="Lois Leung" /></a>
-        : eight AI agents that take an app idea from spec to tested release. I then used it to build{' '}
-        <a href="/projects/ai-government/" aria-label="AI Government" data-ripple><Ripple text="AI Government" /></a>
-        , a guide to <span class="place" data-place="kz">Kazakhstan</span>'s public services.
-      </p>
-      <p>
-        I'm looking for a software engineering internship for summer 2027. I'll be in{' '}
-        <span class="place" data-place="sf">San Francisco</span>, and anywhere
-        in the US works.
-      </p>
+  <div class="home page">
+    <div class="twin-slot" data-twin-slot>
+      <span class="twin-hi" aria-hidden="true">say hi :)</span>
     </div>
-
-    <section class="section projects">
-      <h2 class="label">Projects</h2>
-      <ProjectList projects={projects} />
-    </section>
-
-    <section class="section">
-      <h2 class="label">Experience</h2>
-      <ul class="list">
-        {
-          experience.map((job) => (
-            <li>
-              <h3 class="org">{job.org}</h3>
-              <span class="aside num">{job.period}</span>
-              <p>{job.role}</p>
-            </li>
-          ))
-        }
-      </ul>
-      <p class="more"><a href="/resume/" aria-label="Full résumé" data-ripple><Ripple text="Full résumé" /></a></p>
-    </section>
-
-    {
-      posts.length > 0 && (
-        <section class="section">
-          <h2 class="label">Writing</h2>
-          <PostList posts={posts} />
-        </section>
-      )
-    }
-
-    <section class="section">
-      <h2 class="label">Contact</h2>
-      <p>
-        Outside of code I play classical guitar and piano{hasVideos && <>, and <a href="/videos/" aria-label="edit videos" data-ripple><Ripple text="edit videos" /></a></>}. <br />
-        Say hi:{' '}
-        <a href={`mailto:${site.email}`}>Email</a>,{' '}
-        <a href={site.links.linkedin} rel="noopener">LinkedIn</a>,{' '}
-        <a href={site.links.github} rel="noopener">GitHub</a>,{' '}
-        <a href={site.links.telegram} rel="noopener">Telegram</a>.
+    <div class="column">
+      <h1 class="name ripple-big" aria-label={site.shortName} data-me data-ripple data-ripple-stagger="45">
+        <Ripple text={site.shortName} />
+      </h1>
+      <p class="intro">
+        I study Computational Sciences{' '}
+        <a href="https://www.minerva.edu/about/" rel="noopener" aria-label="@Minerva University" data-ripple><Ripple text="@Minerva University" /></a>{' '}
+        and move countries every year. This year that's <span class="place" data-place="jp">Japan</span>, and I'm in{' '}
+        <span class="place" data-place="jp">Tokyo</span>. This month I built{' '}
+        <a href="/projects/swe-factory/" aria-label="SWE Factory" data-ripple><Ripple text="SWE Factory" /></a>{' '}with{' '}
+        <a href="https://www.linkedin.com/in/leung-ching-hei-lois/" rel="noopener" aria-label="Lois Leung" data-ripple><Ripple text="Lois Leung" /></a>:
+        eight AI agents that take an app idea from spec to tested release. Before that I built the front end of an
+        Exploratorium exhibit prototype and wrote C++ for a robotics team in <span class="place" data-place="kz">Kazakhstan</span>, where I'm from.
       </p>
-    </section>
+      <p class="status meta">
+        <span class="dot" aria-hidden="true"></span>Open to SWE internships · summer 2027 · <span class="place" data-place="sf">San Francisco</span>
+      </p>
+
+      <div class="lists">
+        <section class="projects">
+          <h2 class="label">Projects</h2>
+          <ProjectList projects={projects} compact />
+        </section>
+
+        <section>
+          <h2 class="label">Experience</h2>
+          <ul class="plain">
+            {
+              experience.map((job) => (
+                <li>
+                  <span class="org">{job.home.org}</span>
+                  <span class="meta">{job.home.role} · {job.home.years}</span>
+                </li>
+              ))
+            }
+          </ul>
+        </section>
+
+        <section>
+          <h2 class="label">Elsewhere</h2>
+          <ul class="plain links">
+            <li><a class="title-link" href={`mailto:${site.email}`}>Email</a></li>
+            <li><a class="title-link" href={site.links.linkedin} rel="noopener">LinkedIn</a></li>
+            <li><a class="title-link" href={site.links.github} rel="noopener">GitHub</a></li>
+            <li><a class="title-link" href={site.links.telegram} rel="noopener">Telegram</a></li>
+            <li><a class="title-link" href="/resume/">Résumé</a></li>
+            {hasVideos && <li><a class="title-link" href="/videos/">Videos</a></li>}
+          </ul>
+        </section>
+      </div>
+    </div>
   </div>
   <script slot="scripts" is:inline defer src={`/hint.js?v=${fileVersion('public/hint.js')}`}></script>
   <script slot="scripts" is:inline defer src={`/places.js?v=${fileVersion('public/places.js')}`}></script>
@@ -99,12 +75,114 @@ const hasVideos = videos.length > 0;
 </Base>
 
 <style>
-  /* The name is the same size as the text around it, as a quiet title. */
+  /* One screen (A2 in Figma): Pixel Amir stands left of a single text column,
+     the pair centred in the window. */
+  .home {
+    min-height: 100svh;
+    box-sizing: border-box;
+    width: min(100% - 2 * var(--gutter), 57rem);
+    margin-inline: auto;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--space-8);
+    align-items: center;
+    padding-block: var(--space-7);
+  }
+  .column {
+    max-width: 42.5rem;
+  }
+  .twin-slot {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-3);
+    align-self: center;
+    margin-top: calc(-1 * var(--space-7));
+  }
+  .twin-hi {
+    font-size: var(--text-sm);
+    padding: var(--space-1) var(--space-3);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--bg);
+    color: var(--text);
+  }
+  /* The hint gives way to the chat once it is open. */
+  .twin-slot:has(.twin-bubble:not([hidden])) .twin-hi {
+    visibility: hidden;
+  }
   .name {
     font-size: var(--text-base);
-    margin-bottom: var(--space-5);
+    margin: 0 0 var(--space-5);
     width: fit-content;
     cursor: default;
+  }
+  .intro {
+    margin: 0 0 var(--space-5);
+  }
+  .status {
+    margin-bottom: var(--space-6);
+  }
+  .status .dot {
+    display: inline-block;
+    vertical-align: middle;
+    margin: 0 var(--space-2) 0.15em 0;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #16a34a;
+  }
+  .lists {
+    display: grid;
+    grid-template-columns: repeat(3, auto);
+    justify-content: space-between;
+    gap: var(--space-6);
+  }
+  .lists .label {
+    margin-bottom: var(--space-3);
+  }
+  .plain {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: var(--space-3);
+  }
+  .plain li {
+    display: grid;
+  }
+  .plain .meta {
+    margin: 0;
+    line-height: 1.4;
+  }
+  .links {
+    gap: var(--space-2);
+  }
+  .lists :global(.list.compact) {
+    gap: var(--space-2);
+  }
+  /* Narrow windows: he stands above the name and the lists stack. */
+  @media (max-width: 52rem) {
+    .home {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-5);
+      min-height: 0;
+      padding-block: var(--space-page);
+    }
+    .twin-slot {
+      margin-top: 0;
+      flex-direction: row;
+      justify-content: flex-start;
+      align-items: center;
+    }
+    .twin-hi {
+      order: 2;
+    }
+    .lists {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-5);
+    }
   }
   /* Place names take their place's colour when pointed at; trail.js turns the
      cursor dots into the matching flag (or bridge) at the same time. On a touch
