@@ -35,18 +35,18 @@ const hasVideos = videos.length > 0;
         <span class="dot" aria-hidden="true"></span>Open to SWE internships · summer 2027 · <span class="place" data-place="sf">San Francisco</span>
       </p>
 
-      <div class="lists">
+      <div class="lists" data-ladybug-zone>
         <section class="projects">
           <h2 class="label">Projects</h2>
           <ProjectList projects={projects} compact extra={hasVideos ? [{ title: 'Video editing', href: '/videos/', image: '/projects/video-editing.jpg' }] : []} />
         </section>
 
         <section>
-          <h2 class="label">Experience</h2>
+          <h2 class="label" data-ladybug-perch>Experience</h2>
           <ul class="plain">
             {
               experience.map((job) => (
-                <li data-focus>
+                <li data-focus data-ladybug>
                   {job.home.href ? (
                     <a class="org title-link" href={job.home.href}>{job.home.org}</a>
                   ) : (
@@ -60,12 +60,12 @@ const hasVideos = videos.length > 0;
         </section>
 
         <section>
-          <h2 class="label">Contact</h2>
+          <h2 class="label" data-ladybug-perch>Contact</h2>
           <ul class="plain links">
-            <li><a class="title-link" href={`mailto:${site.email}`}>Email</a></li>
-            <li><a class="title-link" href={site.links.linkedin} rel="noopener">LinkedIn</a></li>
-            <li><a class="title-link" href={site.links.github} rel="noopener">GitHub</a></li>
-            <li><a class="title-link" href={site.links.telegram} rel="noopener">Telegram</a></li>
+            <li data-ladybug><a class="title-link" href={`mailto:${site.email}`}>Email</a></li>
+            <li data-ladybug><a class="title-link" href={site.links.linkedin} rel="noopener">LinkedIn</a></li>
+            <li data-ladybug><a class="title-link" href={site.links.github} rel="noopener">GitHub</a></li>
+            <li data-ladybug><a class="title-link" href={site.links.telegram} rel="noopener">Telegram</a></li>
           </ul>
         </section>
       </div>
@@ -74,6 +74,7 @@ const hasVideos = videos.length > 0;
   <script slot="scripts" is:inline defer src={`/hint.js?v=${fileVersion('public/hint.js')}`}></script>
   <script slot="scripts" is:inline defer src={`/places.js?v=${fileVersion('public/places.js')}`}></script>
   <script slot="scripts" is:inline defer src={`/cloud-preview.js?v=${fileVersion('public/cloud-preview.js')}`}></script>
+  <script slot="scripts" is:inline defer data-frames="/ladybug/" src={`/ladybug.js?v=${fileVersion('public/ladybug.js')}`}></script>
 </Base>
 
 <style>
