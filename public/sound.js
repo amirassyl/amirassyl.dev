@@ -152,12 +152,14 @@
     tone({ t, f, dur: 0.45, peak });
     tone({ t, f: f * 2.01, dur: 0.25, peak: peak * 0.3 });
   };
-  const sparkle = (notes) => {
+  // Place names: a deep, soft bloom. A low sine chord, slightly staggered, gliding a
+  // touch flat as it fades, through a dark filter, with a breath of echo.
+  const bloom = (notes) => {
     notes.forEach((n, i) => {
-      const f = 1047 * semi(n); // from C6
-      tone({ t: i * 0.055, f, dur: 0.22, peak: 0.05 - i * 0.008, attack: 0.002, wet: 0.35 });
-      tone({ t: i * 0.055, f: f * 2.0, dur: 0.08, peak: 0.012, attack: 0.002 });
+      const f = 131 * semi(n); // from C3
+      tone({ t: i * 0.04, f, f2: f * 0.97, dur: 0.6, peak: 0.12 - i * 0.025, attack: 0.02, lp: 700, wet: 0.2 });
     });
+    tone({ f: 65.4 * semi(notes[0]), dur: 0.5, peak: 0.07, attack: 0.03, lp: 300 }); // sub an octave below
   };
   const tick = (t = 0, peak = 0.12) => {
     noise({ t, dur: 0.014, peak, type: 'highpass', f: 4200 });
@@ -219,16 +221,16 @@
       noise({ f: 6000, f2: 900, q: 4, dur: 0.7, attack: 0.25, peak: 0.07, wet: 0.3 });
       tone({ f: 180, f2: 540, dur: 0.6, attack: 0.2, peak: 0.08, lp: 1400 });
     },
-    // Place names: a tiny music-box sparkle, three quick high notes rising.
+    // Place names: a deep, warm bloom, each place its own low chord.
     // Each place has its own little chord.
     place_kz() {
-      sparkle([0, 4, 7]);
+      bloom([0, 4, 7]);
     },
     place_jp() {
-      sparkle([2, 7, 9]);
+      bloom([2, 7, 9]);
     },
     place_sf() {
-      sparkle([4, 9, 12]);
+      bloom([4, 9, 12]);
     },
     // Contact links: a tiny glass tick, high and quick, with a breath of echo.
     link() {
