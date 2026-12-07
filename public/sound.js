@@ -222,7 +222,6 @@
       tone({ f: 180, f2: 540, dur: 0.6, attack: 0.2, peak: 0.08, lp: 1400 });
     },
     // Place names: a deep, warm bloom, each place its own low chord.
-    // Each place has its own little chord.
     place_kz() {
       bloom([0, 4, 7]);
     },
@@ -237,9 +236,14 @@
       tone({ f: 2093, dur: 0.07, peak: 0.035, attack: 0.002, wet: 0.25 });
       tone({ f: 3140, dur: 0.04, peak: 0.012, attack: 0.002 });
     },
-    // Confirms the speaker was switched on: one short, soft rising blip, as loud as the day/night switch.
+    // Confirms the speaker was switched on: the day/night switch's tick, a deep swell rising
+    // out of the place-name register, and a glass ping as it arrives. As loud as the day/night switch.
     on() {
-      tone({ f: 740, f2: 880, dur: 0.12, peak: 0.2, attack: 0.012, lp: 2000 });
+      tick(0, 0.14);
+      tone({ t: 0.02, f: 131, f2: 262, dur: 0.32, attack: 0.06, peak: 0.1, lp: 900 });
+      tone({ t: 0.02, f: 196, f2: 392, dur: 0.28, attack: 0.06, peak: 0.04, lp: 900 });
+      tone({ t: 0.3, f: 1047, dur: 0.35, peak: 0.05, attack: 0.003, wet: 0.35 });
+      tone({ t: 0.3, f: 2093, dur: 0.12, peak: 0.015, attack: 0.002 });
     },
   };
 
