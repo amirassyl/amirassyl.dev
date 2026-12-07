@@ -8,10 +8,10 @@ export function withHelperStorage(html: string): string {
     const host = new URL(location.href).origin;
     const port = new MessageChannel();
     const maxChars = 32768, maxKeys = 128;
-    function storage(area, entries) {
+    function storage(area, entries, connected) {
       const pairs = new Map(entries);
       function change(op, key, value) {
-        parent.postMessage({type:'helper-storage-change', capability, area, op, key, value}, host);
+        if (connected) parent.postMessage({type:'helper-storage-change', capability, area, op, key, value}, host);
       }
       const api = Object.assign(Object.create(null), {
         getItem(key) { return pairs.get(String(key)) ?? null; },
@@ -53,11 +53,17 @@ export function withHelperStorage(html: string): string {
       clearTimeout(timeout); port.port1.close();
       document.open();
       for (const area of ['localStorage','sessionStorage']) {
-        if (Array.isArray(saved?.[area]))
-          Object.defineProperty(window,area,{configurable:true,value:storage(area,saved[area])});
+        const connected = Array.isArray(saved?.[area]);
+        Object.defineProperty(window,area,{configurable:true,value:storage(area,connected ? saved[area] : [],connected)});
       }
       document.write(${documentSource});
       document.close();
+      if (!saved && document.body) {
+        const note=document.createElement('p');
+        note.setAttribute('role','status');
+        note.textContent='Changes will last only while this helper is open.';
+        document.body.append(note);
+      }
     }
     const timeout = setTimeout(() => start(null),1500);
     port.port1.onmessage = e => start(e.data);
