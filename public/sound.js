@@ -283,7 +283,7 @@
   // Hovering a project plays a recorded whoosh. Moving to the next project cuts the
   // previous one with a short fade, so a sweep down the list never stacks them up.
   const WHOOSH_URL = '/sounds/whoosh.m4a';
-  const WHOOSH_GAIN = 0.5;
+  const WHOOSH_GAIN = 0.3;
   let whooshBuffer = null;
   let whooshLoading = null;
   let whooshVoice = null;
