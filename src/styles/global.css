@@ -839,10 +839,125 @@ a[data-ripple]:hover {
     display: none;
   }
 }
+/* On the home page he stands in the layout, beside the text, and the chat opens
+   over the page to his right instead of above a corner. */
+.twin.twin-inline {
+  position: relative;
+  right: auto;
+  bottom: auto;
+  z-index: 20;
+  align-items: center;
+  --twin-pixel: 5px;
+}
+.twin-inline .twin-bubble {
+  position: absolute;
+  left: calc(100% + var(--space-5));
+  bottom: 0;
+  transform-origin: 0% 100%;
+}
+@media (max-width: 52rem) {
+  .twin.twin-inline {
+    --twin-pixel: 3px;
+  }
+  .twin-inline .twin-bubble {
+    left: 0;
+    bottom: auto;
+    top: calc(100% + var(--space-3));
+    transform-origin: 10% 0%;
+  }
+}
 
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;
     animation: none !important;
+  }
+}
+
+/* Home page project previews (public/cloud-preview.js). The script moves the box
+   and sets --lift, --scale, --mist and --sat each frame while the cloud forms or
+   disperses. */
+.cloud-preview {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 40;
+  pointer-events: none;
+  visibility: hidden;
+  will-change: transform;
+}
+.cloud-preview.on {
+  visibility: visible;
+}
+.cloud-preview svg {
+  display: block;
+  overflow: visible;
+  transform: translateY(var(--lift, 0)) scale(var(--scale, 1));
+  transform-origin: 50% 60%;
+  filter: brightness(var(--mist, 1)) saturate(var(--sat, 1)) drop-shadow(0 10px 24px rgb(0 0 0 / 0.14));
+}
+
+/* While a preview is up, the rest of the home page steps back: it fades and
+   softens, and only the hovered project stays sharp (cloud-preview.js sets
+   html.previewing and li.previewed). */
+.home .twin-slot,
+.home .column > *,
+.home .lists > *,
+.projects > .label,
+.projects li {
+  transition:
+    opacity 0.35s ease,
+    filter 0.35s ease;
+}
+html.previewing .home .twin-slot,
+html.previewing .home .column > :not(.lists),
+html.previewing .home .lists > :not(.projects),
+html.previewing .projects > .label,
+html.previewing .projects li:not(.previewed) {
+  opacity: 0.45;
+  filter: blur(1.2px);
+}
+@media (prefers-reduced-motion: reduce) {
+  html.previewing .home .twin-slot,
+  html.previewing .home .column > :not(.lists),
+  html.previewing .home .lists > :not(.projects),
+  html.previewing .projects > .label,
+  html.previewing .projects li:not(.previewed) {
+    filter: none;
+  }
+}
+/* The cursor dots (trail.js) step aside too, so the picture has the pointer to itself. */
+.cursor-trail {
+  transition: opacity 0.25s ease;
+}
+html.previewing .cursor-trail {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  html.previewing .page > :not(.projects),
+  html.previewing .projects > .label,
+  html.previewing .projects li:not(.previewed) {
+    filter: none;
+  }
+}
+
+/* While the chat with Pixel Amir is open, the page behind it softens and dims a
+   touch. On the home page he stands in the text column's row, so only the column
+   steps back; elsewhere it is the whole main area. */
+.home .column,
+#main {
+  transition:
+    filter 0.3s ease,
+    opacity 0.3s ease;
+}
+html:has(.twin-inline .twin-bubble:not([hidden])) .home .column,
+html:has(.twin:not(.twin-inline) .twin-bubble:not([hidden])) #main {
+  filter: blur(3px);
+  opacity: 0.6;
+}
+@media (prefers-reduced-motion: reduce) {
+  html:has(.twin-inline .twin-bubble:not([hidden])) .home .column,
+  html:has(.twin:not(.twin-inline) .twin-bubble:not([hidden])) #main {
+    filter: none;
   }
 }

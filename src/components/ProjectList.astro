@@ -3,19 +3,32 @@ import type { CollectionEntry } from 'astro:content';
 
 interface Props {
   projects: CollectionEntry<'projects'>[];
+  /** Titles only, for the one-screen home page. */
+  compact?: boolean;
+  /** Entries that are not case studies, listed after the projects (e.g. the video page). */
+  extra?: { title: string; href: string; image?: string }[];
 }
 
-const { projects } = Astro.props;
+const { projects, compact = false, extra = [] } = Astro.props;
 ---
 
-<ul class="list">
+<ul class:list={['list', { compact }]}>
   {
     projects.map((project) => (
-      <li>
+      <li data-preview={project.data.image}>
         <a class="title-link" href={`/projects/${project.id}/`}>
           {project.data.title}
         </a>
-        <p>{project.data.summary}</p>
+        {!compact && <p>{project.data.summary}</p>}
+      </li>
+    ))
+  }
+  {
+    extra.map((item) => (
+      <li data-preview={item.image}>
+        <a class="title-link" href={item.href}>
+          {item.title}
+        </a>
       </li>
     ))
   }

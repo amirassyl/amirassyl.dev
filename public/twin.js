@@ -127,7 +127,15 @@
     chips.append(chip);
   }
   chips.hidden = true;
-  document.body.append(root);
+  // A page can give him a place in its layout (the home page puts him beside the
+  // text); everywhere else he stands in the bottom-right corner.
+  const slot = document.querySelector('[data-twin-slot]');
+  if (slot) {
+    root.classList.add('twin-inline');
+    slot.append(root);
+  } else {
+    document.body.append(root);
+  }
 
   const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 

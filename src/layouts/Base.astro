@@ -2,7 +2,6 @@
 import '../styles/global.css';
 import { site } from '../data/site';
 import { fileVersion } from '../lib/assets';
-import { videos } from '../data/videos';
 import { defaultImage, personSchema, serializeJsonLd, type JsonLd } from '../lib/structured-data';
 
 interface Props {
@@ -36,7 +35,6 @@ const themeVersion = fileVersion('public/theme.js');
 const soundVersion = fileVersion('public/sound.js');
 const twinVersion = fileVersion('public/twin.js');
 const portraitVersion = fileVersion('public/me.jpg');
-const hasVideos = videos.length > 0;
 const jsonLd = structuredData ? [structuredData].flat() : path === '/' ? [personSchema(origin)] : [];
 ---
 
@@ -74,17 +72,7 @@ const jsonLd = structuredData ? [structuredData].flat() : path === '/' ? [person
   <body>
     <a class="skip" href="#main">Skip to content</a>
     <div class="corner">
-      {
-        hasVideos && (
-          <a class="corner-link" href="/videos/" aria-label="Videos" title="Videos" aria-current={path.startsWith('/videos/') ? 'page' : undefined}>
-            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-              <rect x="3" y="5" width="18" height="14" rx="3" />
-              <path d="M10.5 9.5v5l4.2-2.5Z" />
-            </svg>
-          </a>
-        )
-      }
-      <a class="corner-link" href="/resume/" aria-label="CV" title="CV" aria-current={path.startsWith('/resume/') ? 'page' : undefined}>
+      <a class="corner-link" href="https://drive.google.com/file/d/1IizcpX3maw3DvW2PrZA5tQYSRP_Glcxi/view?usp=sharing" target="_blank" rel="noopener" aria-label="CV (opens in Google Drive)" title="CV">
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
           <path d="M14 3H7.5A1.5 1.5 0 0 0 6 4.5v15A1.5 1.5 0 0 0 7.5 21h9a1.5 1.5 0 0 0 1.5-1.5V7Z" />
           <path d="M14 3v4h4M9 12h6M9 15.5h6" />
@@ -151,7 +139,7 @@ const jsonLd = structuredData ? [structuredData].flat() : path === '/' ? [person
   .skip:focus {
     left: var(--space-2);
   }
-  /* Small icons in the top-right corner of the window: videos, and the day/night switch. */
+  /* Small icons in the top-right corner of the window: CV (Google Drive), sound, and the day/night switch. */
   .corner {
     position: fixed;
     top: var(--space-4);

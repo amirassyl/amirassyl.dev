@@ -10,7 +10,7 @@ export async function getStaticPaths() {
 }
 
 const { project } = Astro.props;
-const { title, summary, metaDescription, context, period, stack, repo, demo } = project.data;
+const { title, summary, metaDescription, context, period, stack, repo, demo, image, imageAlt } = project.data;
 const { Content } = await render(project);
 const structuredData = projectSchema(project, Astro.site!);
 ---
@@ -26,6 +26,7 @@ const structuredData = projectSchema(project, Astro.site!);
         {repo && <a href={repo} rel="noopener">Source on GitHub</a>}
       </div>
     </header>
+    {image && <img class="hero" src={image} alt={imageAlt ?? ''} width="1440" loading="eager" decoding="async" />}
     <div class="prose"><Content /></div>
   </article>
 </Base>
@@ -36,6 +37,14 @@ const structuredData = projectSchema(project, Astro.site!);
   }
   .lede {
     margin-bottom: var(--space-3);
+  }
+  .hero {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    margin-bottom: var(--space-7);
   }
   .details {
     margin: 0;
