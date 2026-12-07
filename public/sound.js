@@ -2,7 +2,7 @@
 // Almost everything is made in the browser with Web Audio; the one recorded file is the
 // project hover whoosh (public/sounds/whoosh.m4a, "Whoosh Short 5" by Mellau on Freesound,
 // freesound.org/s/530448, CC BY-NC 4.0), fetched only once sound is on.
-// It starts muted. The speaker next to the name (top of the column on inner pages) or Pixel Amir's nudge turns it on, and the choice is
+// It starts muted. The speaker on the name's line or Pixel Amir's nudge turns it on, and the choice is
 // remembered on this device. Other scripts call window.sound.play(name) or
 // window.sound.talk(letter); both do nothing while muted.
 //

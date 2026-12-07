@@ -72,12 +72,11 @@ const jsonLd = structuredData ? [structuredData].flat() : path === '/' ? [person
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>
-    {path !== '/' && <Corner wide={wide} />}
     {
       path !== '/' && (
         <header class:list={[wide ? 'wide' : 'wrap', 'crumb']}>
           <nav aria-label="Breadcrumb">
-            <a href="/">{site.shortName}</a>
+            <a class="crumb-name" href="/">{site.shortName}</a>
             {trail.map((item) => (
               <>
                 <span aria-hidden="true">/</span>
@@ -85,6 +84,7 @@ const jsonLd = structuredData ? [structuredData].flat() : path === '/' ? [person
               </>
             ))}
           </nav>
+          <Corner />
         </header>
       )
     }
@@ -121,14 +121,28 @@ const jsonLd = structuredData ? [structuredData].flat() : path === '/' ? [person
     font-size: var(--text-sm);
     color: var(--muted);
   }
+  .crumb {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+  }
   .crumb nav {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
+    align-items: baseline;
     gap: 0 var(--space-2);
   }
   .crumb a {
     text-decoration-color: transparent;
+  }
+  /* The name looks the same as on the home page. */
+  .crumb .crumb-name {
+    font-family: var(--font-heading);
+    font-size: var(--text-base);
+    font-weight: var(--weight-bold);
+    letter-spacing: var(--tracking-tight);
+    color: var(--text);
   }
   .crumb a:hover {
     color: var(--text);
