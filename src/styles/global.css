@@ -901,7 +901,20 @@ a[data-ripple]:hover {
    same list step back (fade); the intro, headings and other lists stay as they are.
    cloud-preview.js sets li.previewed on the hovered entry. */
 .home .lists li {
-  transition: opacity 0.25s ease;
+  transition:
+    opacity 0.25s ease,
+    filter 0.25s ease;
+}
+/* A project's picture floats over the Experience column, so that column fades
+   and softens too while a project is hovered. */
+.home .lists:has(.projects li.previewed) [data-focus] {
+  opacity: 0.4;
+  filter: blur(1.2px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .home .lists:has(.projects li.previewed) [data-focus] {
+    filter: none;
+  }
 }
 .home .lists ul:has(> li.previewed) > li:not(.previewed) {
   opacity: 0.4;
