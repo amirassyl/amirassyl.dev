@@ -76,7 +76,6 @@ const hasVideos = videos.length > 0;
       </div>
     </div>
   </div>
-  <script slot="scripts" is:inline defer src={`/hint.js?v=${fileVersion('public/hint.js')}`}></script>
   <script slot="scripts" is:inline defer src={`/places.js?v=${fileVersion('public/places.js')}`}></script>
   <script slot="scripts" is:inline defer src={`/cloud-preview.js?v=${fileVersion('public/cloud-preview.js')}`}></script>
   <script slot="scripts" is:inline defer data-frames="/ladybug/" src={`/ladybug.js?v=${fileVersion('public/ladybug.js')}`}></script>
@@ -122,11 +121,21 @@ const hasVideos = videos.length > 0;
   .twin-hi:global(.is-swapping) {
     opacity: 0;
   }
-  /* While it reminds them that sound is off, a tap on it turns sound on. */
+  /* While it reminds them that sound is off, a tap on it turns sound on, so it looks
+     like a button: ink outline, and it fills in under the pointer. */
   .twin-hi:global(.is-sound) {
     cursor: pointer;
+    border-color: var(--text);
+    transition:
+      opacity 0.18s ease,
+      background-color 0.15s ease,
+      color 0.15s ease;
   }
-  /* The hint gives way to the chat once it is open. */
+  .twin-hi:global(.is-sound):hover {
+    background: var(--text);
+    color: var(--bg);
+  }
+  /* The pill gives way to the chat once it is open. */
   .twin-slot:has(.twin-bubble:not([hidden])) .twin-hi {
     visibility: hidden;
   }

@@ -55,7 +55,7 @@
       });
     }
 
-    // Other scripts can ask for a ripple without a pointer (the first-visit hint does).
+    // Other scripts can ask for a ripple without a pointer.
     name.addEventListener('ripple:play', () => play(0));
   }
 })();
