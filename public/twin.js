@@ -465,7 +465,8 @@
   const toggle = document.querySelector('.sound-toggle');
   if (hi && toggle) {
     const HI = hi.textContent;
-    const SOUND = "sound's off 🔊";
+    const touch = !matchMedia('(hover: hover) and (pointer: fine)').matches;
+    const SOUND = `${touch ? 'tap' : 'click'} here for sound 🔊`;
     const soundOn = () => document.documentElement.dataset.sound === 'on';
     let showingSound = false;
     const show = (text, isSound) => {
