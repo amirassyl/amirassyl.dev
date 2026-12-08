@@ -297,6 +297,19 @@ const hasVideos = videos.length > 0;
       min-width: 44px;
     }
   }
+  /* Leave enough room for the role and dates as well as the employer. */
+  @media (hover: none) and (min-width: 22.5rem) and ((max-width: 52rem) or (max-height: 32rem)) {
+    .lists {
+      grid-template-columns: minmax(0, 0.46fr) minmax(0, 0.54fr);
+      column-gap: var(--space-4);
+    }
+    .contact {
+      grid-column: 1 / -1;
+    }
+    .lists :global(.title-link), .plain .org {
+      line-height: 1.35;
+    }
+  }
   /* Place names take their place's colour when pointed at; trail.js turns the
      cursor dots into the matching flag (or bridge) at the same time. On a touch
      screen places.js adds .lit on a tap and floats the flag up from the word. */
