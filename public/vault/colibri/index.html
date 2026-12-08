@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Colibri · Vault</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100dvh; background: #f3f3ed; color: #27392e; font: 14px system-ui; display: grid; grid-template-rows: auto minmax(0,1fr) auto; }
+  header, footer { display: flex; align-items: center; justify-content: space-between; padding: 16px clamp(18px,4vw,52px); }
+  a, button { color: inherit; font: inherit; }
+  a { text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  button { border: 1px solid #8a968b; border-radius: 2em; background: transparent; padding: 7px 15px; cursor: pointer; }
+  main { display: grid; place-items: center; container-type: size; }
+  img { width: min(94cqw, calc(96cqh * 674 / 742), 674px); height: auto; }
+  h1 { margin: 0; font: italic clamp(22px,3vw,35px) Georgia,serif; }
+  footer span { font: 11px monospace; }
+</style>
+<header><a href="/projects/vault/">← Vault</a><button hidden type="button">Play flight</button></header>
+<main><img src="./still.png" width="674" height="742" alt="A hovering ASCII hummingbird with swept wings, a green crown, and a ruby throat."></main>
+<footer><h1>Colibri</h1><span>ASCII animation</span></footer>
+<script src="./flight.js"></script>
+</html>

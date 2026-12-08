@@ -14,10 +14,11 @@ const tiles = Array.from({ length: Math.max(3, designs.length) }, (_, i) => desi
       {tiles.map((design, index) => (
         <li>
           {design ? (
-            <a class="tile" href={design.href}>
-              <span class="artwork">
+            <a class="tile" href={design.href} data-viewer={design.viewer} data-full-image={design.fullImage} aria-label={design.title}>
+              <span class:list={['artwork', { interactive: design.hoverImage }]}>
                 {design.image && <img src={design.image} alt="" loading="lazy" />}
-                <span class="caption">{design.title}</span>
+                {design.liveSun && <sun-preview><canvas width="288" height="288" aria-hidden="true"></canvas></sun-preview>}
+                {design.hoverImage && <img class="wind" data-src={design.hoverImage} alt="" />}
               </span>
             </a>
           ) : (
@@ -27,10 +28,34 @@ const tiles = Array.from({ length: Math.max(3, designs.length) }, (_, i) => desi
       ))}
     </ul>
   </section>
+  <dialog id="art-viewer" aria-label="Artwork viewer">
+    <div class="shade"></div>
+    <div class="floating-art"></div>
+    <button class="dismiss" type="button" aria-label="Return to Vault"></button>
+  </dialog>
+  <script is:inline type="module" src="/vault/viewer.js"></script>
+  <script is:inline type="module" src="/vault/sun/tile.js"></script>
 </Base>
 
 <style>
-  h1 { font-size: clamp(2rem, 4vw, 2.75rem); font-weight: 500; }
+  #art-viewer {
+    position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none;
+    border: 0; margin: 0; padding: 0; background: transparent; overflow: hidden;
+    overscroll-behavior: contain;
+  }
+  #art-viewer::backdrop { background: transparent; }
+  #art-viewer[open] { display: grid; place-items: center; }
+  .shade, .dismiss { position: absolute; inset: 0; }
+  .shade { background: rgb(8 9 13 / 93%); pointer-events: none; }
+  .floating-art { position: relative; pointer-events: none; transform-origin: center; }
+  .floating-art :global(img), .floating-art :global(canvas) {
+    position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain;
+  }
+  .dismiss { width: 100%; height: 100%; background: transparent; border: 0; cursor: zoom-out; }
+  .dismiss:focus-visible { outline: 1px solid #aaa; outline-offset: -6px; }
+  .tile[data-open] .artwork { opacity: 0; }
+  :global(html:has(#art-viewer[open])) { overflow: hidden; }
+  h1 { font-weight: 500; }
   .gallery {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -72,8 +97,26 @@ const tiles = Array.from({ length: Math.max(3, designs.length) }, (_, i) => desi
     border-radius: 4px;
     color: #262821;
   }
-  .artwork img { width: 100%; height: 100%; object-fit: cover; }
-  .artwork img + .caption { position: absolute; bottom: 0; background: var(--bg); color: var(--text); padding: .25rem .5rem; }
+  .artwork img {
+    position: absolute;
+    inset: 5%;
+    width: 90%;
+    height: 90%;
+    object-fit: contain;
+  }
+  sun-preview { position: absolute; inset: 5%; visibility: hidden; pointer-events: none; }
+  sun-preview canvas { display: block; width: 100%; height: 100%; object-fit: contain; }
+  sun-preview[data-playing] { visibility: visible; }
+  .artwork:has(sun-preview[data-playing]) > img { visibility: hidden; }
+  .artwork .wind { visibility: hidden; }
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .tile:hover .interactive:has(.wind[data-ready]) img:first-child { visibility: hidden; }
+    .tile:hover .interactive .wind[data-ready] { visibility: visible; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .tile:focus-visible .interactive:has(.wind[data-ready]) img:first-child { visibility: hidden; }
+    .tile:focus-visible .interactive .wind[data-ready] { visibility: visible; }
+  }
   @media (hover: hover) and (prefers-reduced-motion: no-preference) {
     .tile { transition: transform 160ms ease-out, box-shadow 160ms ease-out; }
     li:hover .tile, .tile:focus-visible {

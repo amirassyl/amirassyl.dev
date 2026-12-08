@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sun · Vault</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100dvh; background: transparent; color: #27392e; font: 14px system-ui; display: grid; grid-template-rows: auto minmax(0,1fr) auto; }
+  header, footer { display: flex; align-items: center; justify-content: space-between; padding: 16px clamp(18px,4vw,52px); }
+  a, button { color: inherit; font: inherit; }
+  a { text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  button { border: 1px solid #8a968b; border-radius: 2em; background: transparent; padding: 7px 15px; cursor: pointer; }
+  main { display: grid; place-items: center; container-type: size; }
+  main img, canvas { width: min(98cqw, 98cqh); height: auto; aspect-ratio: 1; }
+  h1 { margin: 0; font: italic clamp(22px,3vw,35px) Georgia,serif; }
+  footer span { font: 11px monospace; }
+</style>
+<header><a href="/projects/vault/">← Vault</a><button hidden type="button">Play animation</button></header>
+<main><img src="./engraving.png" width="1680" height="1680" alt="A golden ASCII sun with a sculpted face and nine flame-shaped rays."><canvas hidden role="img" aria-label="A golden ASCII sun slowly turns its sculpted face as nine flame-shaped rays curl around it."></canvas></main>
+<footer><h1>Sun</h1><span>ASCII animation</span></footer>
+<script type="module" src="./exhibit.js"></script>
+</html>
