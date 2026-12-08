@@ -396,7 +396,18 @@
     if (!text) return '';
     const image = new Image();
     image.alt = text;
-    image.src = `/pixie-stickers/${key}.webp`;
+    const path = `/pixie-stickers/${key}.webp`;
+    let artwork = image;
+    if (key.startsWith('motion-')) {
+      artwork = document.createElement('picture');
+      const animation = document.createElement('source');
+      animation.media = '(prefers-reduced-motion: no-preference)';
+      animation.srcset = path;
+      artwork.append(animation, image);
+      image.src = `/pixie-stickers/stills/${key}.webp`;
+    } else {
+      image.src = path;
+    }
     try {
       await image.decode();
     } catch {
@@ -405,7 +416,7 @@
     dots.remove();
     const line = say('', 'twin');
     line.classList.add('twin-sticker');
-    line.append(image);
+    line.append(artwork);
     scrollDown();
     window.sound?.play('reply');
     return `[sent sticker: ${key}] ${text}`;
