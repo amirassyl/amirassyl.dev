@@ -48,7 +48,7 @@ const hasVideos = videos.length > 0;
           <ProjectList projects={projects} compact extra={hasVideos ? [{ title: 'Video editing', href: '/videos/', image: '/projects/video-editing.jpg' }] : []} />
         </section>
 
-        <section>
+        <section class="experience">
           <FlowerBrush />
           <h2 class="label">Experience</h2>
           <ul class="plain">
@@ -258,6 +258,11 @@ const hasVideos = videos.length > 0;
     }
     .status-separator {
       display: none;
+    }
+    .projects, .experience {
+      --text-base: 0.8125rem;
+      --text-sm: 0.75rem;
+      font-size: var(--text-base);
     }
     .lists .label {
       font-size: var(--text-base);
