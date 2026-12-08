@@ -67,7 +67,9 @@ export async function handleChat(request: Request, env: ChatEnv, ctx?: Waiter): 
   }
 
   const visitor = request.headers.get('CF-Connecting-IP') ?? 'unknown';
-  const lockedFor = await secondsLocked(request, visitor);
+  // The widget generates UUIDs, with a numeric fallback for older browsers.
+  const conversation = meta.conversation && /^[a-z0-9_-]+$/i.test(meta.conversation) ? meta.conversation : undefined;
+  const lockedFor = conversation ? await secondsLocked(request, conversation) : 0;
   if (lockedFor > 0) {
     record(IGNORING);
     return ignoring(lockedFor);
@@ -114,7 +116,7 @@ export async function handleChat(request: Request, env: ChatEnv, ctx?: Waiter): 
     // Third strike or a hostile message: no comeback (don't feed it), just the lockout.
     if (tone === 'hostile' || (tone === 'rude' && strikes >= 2)) {
       await rest.cancel();
-      await lock(request, visitor);
+      if (conversation) await lock(request, conversation);
       record(IGNORING, tone);
       return ignoring(LOCK_SECONDS);
     }
@@ -172,25 +174,24 @@ async function readTone(text: ReadableStream<string>): Promise<{ tone: Tone; res
   return { tone, rest };
 }
 
-// The lockout lives in this Cloudflare location's cache for 2 minutes, keyed by IP.
-// No storage to run, and a visitor almost always comes back through the same location.
+// Use the same tab-scoped conversation ID as the browser. IPs can be shared.
 interface EdgeCache {
   match(request: Request): Promise<Response | undefined>;
   put(request: Request, response: Response): Promise<void>;
 }
 const edgeCache = (): EdgeCache | undefined => (globalThis as { caches?: { default?: EdgeCache } }).caches?.default;
-const lockKey = (request: Request, visitor: string) => new Request(new URL(`/__pixie-lock/${encodeURIComponent(visitor)}`, request.url).toString());
+const lockKey = (request: Request, conversation: string) => new Request(new URL(`/__pixie-conversation-lock/${conversation}`, request.url).toString());
 
-async function lock(request: Request, visitor: string): Promise<void> {
+async function lock(request: Request, conversation: string): Promise<void> {
   const until = Date.now() + LOCK_SECONDS * 1000;
   await edgeCache()?.put(
-    lockKey(request, visitor),
+    lockKey(request, conversation),
     new Response(String(until), { headers: { 'Cache-Control': `max-age=${LOCK_SECONDS}` } }),
   );
 }
 
-async function secondsLocked(request: Request, visitor: string): Promise<number> {
-  const hit = await edgeCache()?.match(lockKey(request, visitor));
+async function secondsLocked(request: Request, conversation: string): Promise<number> {
+  const hit = await edgeCache()?.match(lockKey(request, conversation));
   if (!hit) return 0;
   const until = Number(await hit.text());
   return Math.max(0, Math.ceil((until - Date.now()) / 1000));
