@@ -11,6 +11,7 @@
 //
 // Every message is saved to the chat log (worker/chat-log.ts) with the reply and
 // what the request says about the sender; the chat note tells visitors this.
+import { stickers } from './twin-stickers';
 import { systemPrompt } from './twin-prompt';
 import { logChat, readMeta, teeReply, type ChatLogEnv, type Waiter } from './chat-log';
 
@@ -112,7 +113,7 @@ export async function handleChat(request: Request, env: ChatEnv, ctx?: Waiter): 
       record(SLEEPING);
       return new Response(null, { status: SLEEPING });
     }
-    const { tone, rest } = await readTone(upstream.body.pipeThrough(new TextDecoderStream()).pipeThrough(sseToText()));
+    const { tone, sticker, rest } = await readTone(upstream.body.pipeThrough(new TextDecoderStream()).pipeThrough(sseToText()));
     // Third strike or a hostile message: no comeback (don't feed it), just the lockout.
     if (tone === 'hostile' || (tone === 'rude' && strikes >= 2)) {
       await rest.cancel();
@@ -122,9 +123,19 @@ export async function handleChat(request: Request, env: ChatEnv, ctx?: Waiter): 
     }
     const reply = await startedReply(rest);
     if (reply) {
-      const logged = teeReply(reply, ctx, (text) => logChat(env, undefined, request, meta, { status: 200, tone, strikes, message, reply: text, friend }));
+      const recentSticker = turns.slice(-4).some((turn) => turn.role === 'model' && turn.text.startsWith('[sent sticker: '));
+      const selected = tone === 'ok' && !recentSticker && Object.hasOwn(stickers, sticker) ? sticker : '';
+      const logged = teeReply(reply, ctx, (text) => {
+        const description = selected ? `[sent sticker: ${selected}] ${text}` : text;
+        return logChat(env, undefined, request, meta, { status: 200, tone, strikes, message, reply: description, friend });
+      });
       return new Response(logged.pipeThrough(new TextEncoderStream()), {
-        headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-Pixie-Tone': tone },
+        headers: {
+          'Content-Type': 'text/plain; charset=utf-8',
+          'Cache-Control': 'no-store',
+          'X-Pixie-Tone': tone,
+          ...(selected ? { 'X-Pixie-Sticker': selected } : {}),
+        },
       });
     }
   }
@@ -133,16 +144,16 @@ export async function handleChat(request: Request, env: ChatEnv, ctx?: Waiter): 
 }
 
 type Tone = 'ok' | 'rude' | 'hostile';
-const TONE_TAG = /^\s*\[(ok|rude|hostile)\]\s*/i;
+const TONE_TAG = /^\s*\[(ok|rude|hostile)(?::([^\]\r\n]{0,40}))?\]\s*/i;
 
 // Read the tone tag off the front of the reply. Returns the tone and the rest of the
 // text, without the tag. A reply with no tag counts as ok.
-async function readTone(text: ReadableStream<string>): Promise<{ tone: Tone; rest: ReadableStream<string> }> {
+async function readTone(text: ReadableStream<string>): Promise<{ tone: Tone; sticker: string; rest: ReadableStream<string> }> {
   const reader = text.getReader();
   let head = '';
   let done = false;
-  // The tag is the first thing the model writes; 12 characters is enough to see it whole.
-  while (!done && head.length < 12 && !head.includes(']')) {
+  // Bound the lookahead even when a malformed response omits the closing bracket.
+  while (!done && head.length < 64 && !head.includes(']')) {
     const next = await reader.read();
     if (next.done) done = true;
     else head += next.value;
@@ -171,7 +182,7 @@ async function readTone(text: ReadableStream<string>): Promise<{ tone: Tone; res
       return reader.cancel(reason);
     },
   });
-  return { tone, rest };
+  return { tone, sticker: match?.[2] ?? '', rest };
 }
 
 // Use the same tab-scoped conversation ID as the browser. IPs can be shared.

@@ -392,6 +392,25 @@
     return received;
   }
 
+  async function showSticker({ key, text }, dots) {
+    if (!text) return '';
+    const image = new Image();
+    image.alt = text;
+    image.src = `/pixie-stickers/${key}.webp`;
+    try {
+      await image.decode();
+    } catch {
+      return speak(text, dots);
+    }
+    dots.remove();
+    const line = say('', 'twin');
+    line.classList.add('twin-sticker');
+    line.append(image);
+    scrollDown();
+    window.sound?.play('reply');
+    return `[sent sticker: ${key}] ${text}`;
+  }
+
   // The conversation so far, sent with every message so he remembers it.
   const history = [];
 
@@ -403,7 +422,14 @@
         body: JSON.stringify({ messages: history, strikes, meta: meta() }),
       });
       if (response.status === 423) return { ignored: Number(response.headers.get('Retry-After')) || 120 };
-      if (response.ok && response.body) return { stream: response.body, tone: response.headers.get('X-Pixie-Tone') };
+      if (response.ok && response.body) {
+        const tone = response.headers.get('X-Pixie-Tone');
+        const key = response.headers.get('X-Pixie-Sticker');
+        if (tone === 'ok' && key && key.length <= 40 && /^[a-z]+(?:-[a-z]+)*$/.test(key)) {
+          return { sticker: { key, text: (await response.text()).trim() }, tone };
+        }
+        return { stream: response.body, tone };
+      }
       return { fallback: FALLBACK[response.status] ?? FALLBACK[503] };
     } catch {
       return { fallback: FALLBACK[503] };
@@ -422,7 +448,7 @@
     input.disabled = true;
     const dots = typingDots();
     window.sound?.play('dots');
-    const { stream, fallback, tone, ignored } = await ask();
+    const { stream, sticker, fallback, tone, ignored } = await ask();
     if (ignored) {
       // Strike 3 or a hostile message: no comeback, just "…" and his back.
       history.pop();
@@ -438,7 +464,9 @@
       sessionStorage.setItem(STRIKES_KEY, String(strikes));
       setMood();
     }
-    const reply = stream ? await speak(stream, dots) : '';
+    let reply = '';
+    if (sticker) reply = await showSticker(sticker, dots);
+    else if (stream) reply = await speak(stream, dots);
     if (reply.trim()) {
       history.push({ role: 'model', text: reply });
     } else {
