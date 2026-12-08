@@ -1,6 +1,3 @@
----
-import { fileVersion } from "../lib/assets";
----
 <div class="flower-brush" data-flower-brush aria-hidden="true"></div>
 
 <style>
@@ -9,11 +6,12 @@ import { fileVersion } from "../lib/assets";
     .flower-brush {
       display: block;
       position: absolute;
-      inset: 0 0 2.85rem 5.25rem;
+      inset: 0;
       overflow: hidden;
       pointer-events: none;
     }
+    :global(.twin-slot) > .flower-brush {
+      inset: 0 0 0 5.25rem;
+    }
   }
 </style>
-
-<script is:inline defer src={`/flower-brush.js?v=${fileVersion("public/flower-brush.js")}`}></script>

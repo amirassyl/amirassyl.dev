@@ -283,6 +283,8 @@ a:hover {
 @media (hover: none) and ((max-width: 52rem) or (max-height: 32rem)) {
   :root {
     --gutter: clamp(1rem, 5vw, 1.5rem);
+    --text-base: 0.9375rem;
+    --text-sm: 0.8125rem;
     --space-page: clamp(1.5rem, 5svh, 3rem);
   }
 }

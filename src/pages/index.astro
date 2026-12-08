@@ -43,11 +43,13 @@ const hasVideos = videos.length > 0;
 
       <div class="lists" data-ladybug-zone>
         <section class="projects">
+          <FlowerBrush />
           <h2 class="label">Projects</h2>
           <ProjectList projects={projects} compact extra={hasVideos ? [{ title: 'Video editing', href: '/videos/', image: '/projects/video-editing.jpg' }] : []} />
         </section>
 
         <section>
+          <FlowerBrush />
           <h2 class="label">Experience</h2>
           <ul class="plain">
             {
@@ -66,6 +68,7 @@ const hasVideos = videos.length > 0;
         </section>
 
         <section>
+          <FlowerBrush />
           <h2 class="label">Contact</h2>
           <ul class="plain links">
             <li data-ladybug><a class="title-link" href="https://drive.google.com/file/d/1IizcpX3maw3DvW2PrZA5tQYSRP_Glcxi/view?usp=sharing" target="_blank" rel="noopener">CV ↗</a></li>
@@ -78,6 +81,8 @@ const hasVideos = videos.length > 0;
       </div>
     </div>
   </div>
+  <script slot="scripts" is:inline defer src={`/flower-brush.js?v=${fileVersion('public/flower-brush.js')}`}></script>
+  <script slot="scripts" is:inline defer src={`/scroll-lens.js?v=${fileVersion('public/scroll-lens.js')}`}></script>
   <script slot="scripts" is:inline defer src={`/places.js?v=${fileVersion('public/places.js')}`}></script>
   <script slot="scripts" is:inline defer src={`/cloud-preview.js?v=${fileVersion('public/cloud-preview.js')}`}></script>
   <script slot="scripts" is:inline defer data-frames="/ladybug/" src={`/ladybug.js?v=${fileVersion('public/ladybug.js')}`}></script>
@@ -244,10 +249,10 @@ const hasVideos = videos.length > 0;
       margin-bottom: var(--space-3);
     }
     .name {
-      font-size: clamp(1.5rem, 6.5vw, 1.875rem);
+      font-size: clamp(1.375rem, 5.9vw, 1.625rem);
     }
     .intro {
-      font-size: clamp(1rem, 4.3vw, 1.0625rem);
+      font-size: clamp(0.9375rem, 3.95vw, 1rem);
       line-height: 1.55;
     }
     .status-details {
@@ -271,7 +276,11 @@ const hasVideos = videos.length > 0;
       align-items: center;
       min-height: 44px;
     }
+    .lists > section {
+      position: relative;
+    }
     .links {
+      padding-inline-end: clamp(4.5rem, 20vw, 7rem);
       display: flex;
       flex-wrap: wrap;
       gap: 0 var(--space-5);
