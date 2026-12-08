@@ -5,12 +5,16 @@ import Ripple from '../components/Ripple.astro';
 import FlowerBrush from '../components/FlowerBrush.astro';
 import { site, experience } from '../data/site';
 import { getListedProjects } from '../lib/content';
+import { vaultLink } from '../data/vault';
 import { videos } from '../data/videos';
 import { fileVersion } from '../lib/assets';
 
 const projects = await getListedProjects();
 // The link to the videos page appears once there is at least one video to show.
-const hasVideos = videos.length > 0;
+const extraProjects = [
+  ...(videos.length ? [{ title: 'Video editing', href: '/videos/', image: '/projects/video-editing.jpg' }] : []),
+  vaultLink,
+];
 ---
 
 <Base>
@@ -34,7 +38,7 @@ const hasVideos = videos.length > 0;
         <section class="projects">
           <FlowerBrush />
           <h2 class="label">Projects</h2>
-          <ProjectList projects={projects} compact extra={hasVideos ? [{ title: 'Video editing', href: '/videos/', image: '/projects/video-editing.jpg' }] : []} />
+          <ProjectList projects={projects} compact extra={extraProjects} />
         </section>
 
         <section class="experience">

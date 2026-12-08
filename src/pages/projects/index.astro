@@ -1,4 +1,5 @@
 ---
+import { vaultLink } from '../../data/vault';
 import Base from '../../layouts/Base.astro';
 import ProjectList from '../../components/ProjectList.astro';
 import { getListedProjects } from '../../lib/content';
@@ -10,7 +11,7 @@ const projects = await getListedProjects();
   <section class="wrap page">
     <h1>Projects</h1>
     <p class="muted intro">Each one links to a write-up of what it does, how it works, and what I'd change.</p>
-    <ProjectList projects={projects} />
+    <ProjectList projects={projects} extra={[vaultLink]} />
   </section>
 </Base>
 
