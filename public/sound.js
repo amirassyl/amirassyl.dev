@@ -28,8 +28,7 @@
   let fx;
   let noiseBuffer;
 
-  // Browsers only let audio start after a tap or key press, so the context is made
-  // on demand and resumed by the first one.
+  // Restore a remembered context on load. A browser may keep it suspended until a gesture.
   function ensure() {
     if (!ctx) {
       const Context = window.AudioContext || window.webkitAudioContext;
@@ -55,23 +54,30 @@
       feedback.connect(delay);
       darken.connect(master);
       ctx.addEventListener('statechange', () => {
-        if (ctx.state === 'running') {
-          for (const type of UNLOCK) removeEventListener(type, unlock, true);
-          loadWhoosh();
-        }
+        paint();
+        if (ready()) loadWhoosh();
       });
     }
-    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
     return ctx;
   }
 
-  const UNLOCK = ['pointerdown', 'keydown', 'touchend'];
-  function unlock() {
-    if (on) ensure();
-  }
-  for (const type of UNLOCK) addEventListener(type, unlock, { capture: true, passive: true });
+  const ready = () => on && ctx?.state === 'running';
 
-  const ready = () => on && ensure() !== null && ctx.state === 'running';
+  function resumeSound() {
+    const context = ensure();
+    if (context) return context.resume();
+  }
+
+  function unlock(event) {
+    // These controls handle activation themselves. Let their click see the state
+    // the visitor saw before pressing, including for keyboard and touch input.
+    if (!on || ready() || event.target.closest?.('.sound-toggle, .twin-nudge-on, .twin-hi.is-sound')) return;
+    resumeSound()?.catch(() => {});
+  }
+  for (const type of ['pointerdown', 'keydown', 'touchend', 'click']) {
+    addEventListener(type, unlock, { capture: true, passive: true });
+  }
+
   const semi = (n) => Math.pow(2, n / 12);
 
   function env(gain, t, attack, decay, peak) {
@@ -449,16 +455,18 @@
 
   // The speaker button in the corner.
   function paint() {
-    root.dataset.sound = on ? 'on' : 'off';
+    const audible = ready();
+    root.dataset.sound = audible ? 'on' : 'off';
     const button = document.querySelector('.sound-toggle');
     if (!button) return;
-    button.setAttribute('aria-label', on ? 'Turn sound off' : 'Turn sound on');
-    button.setAttribute('aria-pressed', String(on));
+    button.setAttribute('aria-label', audible ? 'Turn sound off' : 'Turn sound on');
+    button.setAttribute('aria-pressed', String(audible));
   }
+  if (on) ensure();
   paint();
 
   document.querySelector('.sound-toggle')?.addEventListener('click', () => {
-    on = !on;
+    on = !ready();
     try {
       localStorage.setItem(KEY, on ? 'on' : 'off');
     } catch {
@@ -466,6 +474,6 @@
     }
     paint();
     // Made inside the tap, so the browser allows it; the chime tells them it worked.
-    if (on && ensure()) ctx.resume().then(() => play('on')).catch(() => {});
+    if (on) resumeSound()?.then(() => play('on')).catch(() => {});
   });
 })();
