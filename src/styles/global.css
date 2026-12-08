@@ -282,6 +282,8 @@ a:hover {
 
 @media (hover: none) and ((max-width: 52rem) or (max-height: 32rem)) {
   :root {
+    overflow-x: clip;
+    overscroll-behavior-x: none;
     --gutter: clamp(1rem, 5vw, 1.5rem);
     --text-xs: 0.75rem;
     --text-sm: 0.75rem;
@@ -291,6 +293,12 @@ a:hover {
     --text-2xl: 1.25rem;
     --text-3xl: 1.25rem;
     --space-page: clamp(1.5rem, 5svh, 3rem);
+  }
+}
+
+@media (hover: none) and ((max-width: 52rem) or (max-height: 32rem)) {
+  .home {
+    touch-action: pan-y pinch-zoom;
   }
 }
 

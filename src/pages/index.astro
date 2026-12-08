@@ -251,7 +251,11 @@ const hasVideos = videos.length > 0;
     .name {
       font-size: var(--text-2xl);
     }
+    .status {
+      margin-bottom: var(--space-3);
+    }
     .intro {
+      margin-bottom: var(--space-2);
       font-size: var(--text-base);
       line-height: 1.55;
     }
@@ -272,8 +276,14 @@ const hasVideos = videos.length > 0;
     .lists > section {
       position: relative;
     }
+    .lists {
+      row-gap: var(--space-3);
+    }
+    .contact .label {
+      margin-bottom: 0;
+    }
     .contact {
-      padding-bottom: 6rem;
+      padding-bottom: 4.75rem;
     }
     .links {
       display: flex;
