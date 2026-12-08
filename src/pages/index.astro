@@ -38,7 +38,7 @@ const hasVideos = videos.length > 0;
         Exploratorium exhibit prototype and wrote C++ for a robotics team in <span class="place" data-place="kz">Kazakhstan</span>, where I'm from.
       </p>
       <p class="status meta">
-        <span class="dot" aria-hidden="true"></span>Open to SWE internships<span class="status-details"><span class="status-separator"> · </span>summer 2027 · <span class="place" data-place="sf">San Francisco</span></span>
+        <span class="dot" aria-hidden="true"></span>Open to SWE internships · summer 2027 · <span class="place" data-place="sf"><span class="city-name">San Francisco</span><abbr class="city-short" title="San Francisco">SF</abbr></span>
       </p>
 
       <div class="lists" data-ladybug-zone>
@@ -166,6 +166,9 @@ const hasVideos = videos.length > 0;
   .status {
     margin-bottom: var(--space-6);
   }
+  .city-short {
+    display: none;
+  }
   .status .dot {
     display: inline-block;
     vertical-align: middle;
@@ -252,13 +255,6 @@ const hasVideos = videos.length > 0;
       font-size: var(--text-base);
       line-height: 1.55;
     }
-    .status-details {
-      display: block;
-      margin-left: calc(7px + var(--space-2));
-    }
-    .status-separator {
-      display: none;
-    }
     .lists .label {
       font-size: var(--text-base);
       font-weight: var(--weight-bold);
@@ -308,6 +304,10 @@ const hasVideos = videos.length > 0;
     .links a {
       min-width: 44px;
     }
+  }
+  @media (width < 23.4375rem) {
+    .status .city-name { display: none; }
+    .status .city-short { display: inline; text-decoration: none; }
   }
   /* Leave enough room for the role and dates as well as the employer. */
   @media (hover: none) and (min-width: 22.5rem) and ((max-width: 52rem) or (max-height: 32rem)) {
