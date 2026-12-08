@@ -280,6 +280,13 @@ a:hover {
   border-radius: var(--radius-sm);
 }
 
+@media (hover: none) and ((max-width: 52rem) or (max-height: 32rem)) {
+  :root {
+    --gutter: clamp(1rem, 5vw, 1.5rem);
+    --space-page: clamp(1.5rem, 5svh, 3rem);
+  }
+}
+
 /* The single content column. */
 .wrap {
   width: min(100% - 2 * var(--gutter), var(--measure));
@@ -823,7 +830,7 @@ a[data-ripple]:hover {
   bottom: 0;
   transform-origin: 0% 100%;
 }
-@media (max-width: 52rem) {
+@media (max-width: 52rem), (max-height: 32rem) and (hover: none) {
   .twin.twin-inline {
     --twin-pixel: 3px;
   }
@@ -832,6 +839,30 @@ a[data-ripple]:hover {
     bottom: auto;
     top: calc(100% + var(--space-3));
     transform-origin: 10% 0%;
+  }
+}
+
+@media (hover: none) and ((max-width: 52rem) or (max-height: 32rem)) {
+  .twin-bubble {
+    font-size: 1rem;
+  }
+  .twin-form input, .twin-form button, .twin-chip {
+    min-height: 44px;
+  }
+  .twin-form button {
+    width: 44px;
+  }
+  .twin-note {
+    font-size: 0.75rem;
+    white-space: normal;
+    text-align: center;
+  }
+  .twin-bubble {
+    max-height: min(36rem, 72dvh);
+    overflow-y: auto;
+  }
+  .twin-bubble > * {
+    flex-shrink: 0;
   }
 }
 

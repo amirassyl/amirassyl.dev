@@ -2,6 +2,7 @@
 import Base from '../layouts/Base.astro';
 import ProjectList from '../components/ProjectList.astro';
 import Ripple from '../components/Ripple.astro';
+import FlowerBrush from '../components/FlowerBrush.astro';
 import Corner from '../components/Corner.astro';
 import { site, experience } from '../data/site';
 import { getListedProjects } from '../lib/content';
@@ -16,6 +17,7 @@ const hasVideos = videos.length > 0;
 <Base>
   <div class="home page">
     <div class="twin-slot" data-twin-slot>
+      <FlowerBrush />
       <span class="twin-hi" aria-hidden="true">say hi :)</span>
     </div>
     <div class="column">
@@ -36,7 +38,7 @@ const hasVideos = videos.length > 0;
         Exploratorium exhibit prototype and wrote C++ for a robotics team in <span class="place" data-place="kz">Kazakhstan</span>, where I'm from.
       </p>
       <p class="status meta">
-        <span class="dot" aria-hidden="true"></span>Open to SWE internships · summer 2027 · <span class="place" data-place="sf">San Francisco</span>
+        <span class="dot" aria-hidden="true"></span>Open to SWE internships<span class="status-details"><span class="status-separator"> · </span>summer 2027 · <span class="place" data-place="sf">San Francisco</span></span>
       </p>
 
       <div class="lists" data-ladybug-zone>
@@ -202,7 +204,7 @@ const hasVideos = videos.length > 0;
     padding-block: var(--space-1);
   }
   /* Narrow windows: he stands above the name and the lists stack. */
-  @media (max-width: 52rem) {
+  @media (max-width: 52rem), (max-height: 32rem) and (hover: none) {
     .home {
       grid-template-columns: minmax(0, 1fr);
       gap: var(--space-5);
@@ -221,6 +223,66 @@ const hasVideos = videos.length > 0;
     .lists {
       grid-template-columns: minmax(0, 1fr);
       gap: var(--space-5);
+    }
+  }
+  @media (hover: none) and ((max-width: 52rem) or (max-height: 32rem)) {
+    .home {
+      max-width: 42.5rem;
+      padding-block: max(var(--space-5), env(safe-area-inset-top)) var(--space-7);
+    }
+    .twin-slot {
+      min-height: 6rem;
+    }
+    .twin-hi {
+      align-self: flex-end;
+      display: grid;
+      align-items: center;
+      min-height: 44px;
+      box-sizing: border-box;
+    }
+    .head {
+      margin-bottom: var(--space-3);
+    }
+    .name {
+      font-size: clamp(1.5rem, 6.5vw, 1.875rem);
+    }
+    .intro {
+      font-size: clamp(1rem, 4.3vw, 1.0625rem);
+      line-height: 1.55;
+    }
+    .status-details {
+      display: block;
+      margin-left: calc(7px + var(--space-2));
+    }
+    .status-separator {
+      display: none;
+    }
+    .lists .label {
+      font-size: var(--text-base);
+      font-weight: var(--weight-bold);
+      color: var(--text);
+      margin-bottom: var(--space-1);
+    }
+    .lists :global(.list.compact > li), .links li {
+      padding: 0;
+    }
+    .lists :global(.list.compact .title-link), .links a {
+      display: flex;
+      align-items: center;
+      min-height: 44px;
+    }
+    .links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0 var(--space-5);
+    }
+    .plain .org[href] {
+      display: flex;
+      align-items: center;
+      min-height: 44px;
+    }
+    .links a {
+      min-width: 44px;
     }
   }
   /* Place names take their place's colour when pointed at; trail.js turns the

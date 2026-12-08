@@ -1,0 +1,19 @@
+---
+import { fileVersion } from "../lib/assets";
+---
+<div class="flower-brush" data-flower-brush aria-hidden="true"></div>
+
+<style>
+  .flower-brush { display: none; }
+  @media (hover: none) and ((max-width: 52rem) or (max-height: 32rem)) and (prefers-reduced-motion: no-preference) {
+    .flower-brush {
+      display: block;
+      position: absolute;
+      inset: 0 0 2.85rem 5.25rem;
+      overflow: hidden;
+      pointer-events: none;
+    }
+  }
+</style>
+
+<script is:inline defer src={`/flower-brush.js?v=${fileVersion("public/flower-brush.js")}`}></script>
