@@ -3,7 +3,6 @@ import Base from '../layouts/Base.astro';
 import ProjectList from '../components/ProjectList.astro';
 import Ripple from '../components/Ripple.astro';
 import FlowerBrush from '../components/FlowerBrush.astro';
-import Corner from '../components/Corner.astro';
 import { site, experience } from '../data/site';
 import { getListedProjects } from '../lib/content';
 import { videos } from '../data/videos';
@@ -15,18 +14,8 @@ const hasVideos = videos.length > 0;
 ---
 
 <Base>
-  <div class="home page">
-    <div class="twin-slot" data-twin-slot>
-      <span class="twin-hi" aria-hidden="true">say hi :)</span>
-    </div>
+  <div class="home wrap page">
     <div class="column">
-      <div class="head" data-flower-header>
-        <FlowerBrush />
-        <h1 class="name ripple-big" aria-label={site.shortName} data-me data-ripple data-ripple-stagger="45">
-          <Ripple text={site.shortName} />
-        </h1>
-        <Corner />
-      </div>
       <p class="intro">
         I study Computational Sciences{' '}
         <a href="https://www.minerva.edu/about/" rel="noopener" aria-label="@Minerva University" data-ripple><Ripple text="@Minerva University" /></a>{' '}
@@ -80,6 +69,17 @@ const hasVideos = videos.length > 0;
         </section>
       </div>
     </div>
+    <div class="twin-slot" data-twin-slot>
+      <div class="prompt-anchor">
+        <div class="prompt-stack">
+          <span class="twin-hi">say hi :)</span>
+          <button class="twin-hi is-sound" type="button" hidden>
+            click for sound<span class="sound-beam" aria-hidden="true"></span>
+          </button>
+          <span class="twin-hi" data-confirmation hidden>there we go 🔊</span>
+        </div>
+      </div>
+    </div>
   </div>
   <script slot="scripts" is:inline defer src={`/flower-brush.js?v=${fileVersion('public/flower-brush.js')}`}></script>
   <script slot="scripts" is:inline defer src={`/scroll-lens.js?v=${fileVersion('public/scroll-lens.js')}`}></script>
@@ -89,76 +89,79 @@ const hasVideos = videos.length > 0;
 </Base>
 
 <style>
-  /* One screen (A2 in Figma): Pixel Amir stands left of a single text column,
-     the pair centred in the window. */
   .home {
-    min-height: 100svh;
-    box-sizing: border-box;
-    width: min(100% - 2 * var(--gutter), 57rem);
-    margin-inline: auto;
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: var(--space-8);
-    align-items: center;
-    padding-block: var(--space-7);
-  }
-  .column {
-    max-width: 42.5rem;
+    position: relative;
   }
   .twin-slot {
-    position: relative;
+    position: absolute;
+    right: calc(100% + var(--pixie-gap));
+    top: calc(50% - var(--space-6) - var(--space-5));
+    transform: translateY(-50%);
+    width: var(--pixie-width);
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: var(--space-3);
-    align-self: center;
-    margin-top: calc(-1 * var(--space-7));
+  }
+  /* One greeting sets the slot height. Additional messages stack upwards. */
+  .prompt-anchor {
+    position: relative;
+    width: 100%;
+    height: calc(var(--text-sm) * var(--leading) + 2 * var(--space-1) + 2px);
+  }
+  .prompt-stack {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-1);
   }
   .twin-hi {
+    transform-origin: bottom left;
+    width: max-content;
+    margin: 0;
+    font: inherit;
     font-size: var(--text-sm);
+    line-height: var(--leading);
     padding: var(--space-1) var(--space-3);
     border: 1px solid var(--line);
     border-radius: 999px;
     background: var(--bg);
     color: var(--text);
   }
-  .twin-hi {
-    transition: opacity 0.18s ease;
-  }
-  .twin-hi:global(.is-swapping) {
-    opacity: 0;
-  }
-  /* While it reminds them that sound is off, a tap on it turns sound on, so it looks
-     like a button: ink outline, and it fills in under the pointer. */
-  .twin-hi:global(.is-sound) {
+  .twin-hi.is-sound {
     cursor: pointer;
-    border-color: var(--text);
-    transition:
-      opacity 0.18s ease,
-      background-color 0.15s ease,
-      color 0.15s ease;
+    position: relative;
   }
-  .twin-hi:global(.is-sound):hover {
-    background: var(--text);
-    color: var(--bg);
+  .twin-hi.is-sound:hover {
+    background: color-mix(in srgb, var(--muted) 8%, var(--bg));
   }
-  /* The pill gives way to the chat once it is open. */
-  .twin-slot:has(.twin-bubble:not([hidden])) .twin-hi {
-    visibility: hidden;
+  /* Clip the moving highlight to the same one-pixel outline as the greeting. */
+  @media (prefers-reduced-motion: no-preference) {
+    .sound-beam {
+      position: absolute;
+      inset: -1px;
+      border: 1px solid transparent;
+      border-radius: inherit;
+      mask: linear-gradient(#000 0 0) padding-box, linear-gradient(#000 0 0);
+      mask-composite: exclude;
+      pointer-events: none;
+    }
+    .sound-beam::before {
+      content: '';
+      position: absolute;
+      width: 2.5rem;
+      height: 2rem;
+      background: linear-gradient(90deg, transparent, var(--muted) 85%, transparent);
+      offset-path: inset(0 round 999px);
+      animation: sound-beam-lap 2s linear infinite;
+    }
   }
-  /* The name, with the sound and day/night switches at the far end of its line. */
-  .head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-4);
-    margin: 0 0 var(--space-5);
-  }
-  .name {
-    font-size: var(--text-base);
-    margin: 0;
-    width: fit-content;
-    cursor: default;
+  @keyframes sound-beam-lap {
+    from { offset-distance: 0%; }
+    to { offset-distance: 100%; }
   }
   .intro {
     margin: 0 0 var(--space-5);
@@ -211,45 +214,29 @@ const hasVideos = videos.length > 0;
   .lists :global(.list.compact > li) {
     padding-block: var(--space-1);
   }
-  /* Narrow windows: he stands above the name and the lists stack. */
-  @media (max-width: 52rem), (max-height: 32rem) and (hover: none) {
-    .home {
-      grid-template-columns: minmax(0, 1fr);
-      gap: var(--space-5);
-      min-height: 0;
-      padding-block: var(--space-page);
-    }
+  /* When the side margin cannot fit the avatar, keep it in the reading flow. */
+  @media (max-width: 64rem) {
     .twin-slot {
-      margin-top: 0;
-      flex-direction: row;
-      justify-content: flex-start;
-      align-items: center;
+      position: relative;
+      inset: auto;
+      transform: none;
+      width: auto;
+      align-items: flex-start;
+      margin-top: var(--space-8);
     }
-    .twin-hi {
-      order: 2;
-    }
+  }
+  @media (max-width: 52rem), (max-height: 32rem) and (hover: none) {
     .lists {
       grid-template-columns: minmax(0, 1fr);
       gap: var(--space-5);
     }
   }
   @media (hover: none) and ((max-width: 52rem) or (max-height: 32rem)) {
-    .home {
-      max-width: 42.5rem;
-      padding-block: max(var(--space-5), env(safe-area-inset-top)) env(safe-area-inset-bottom);
-    }
     .twin-slot {
       display: contents;
     }
-    .twin-hi {
+    .prompt-anchor {
       display: none;
-    }
-    .head {
-      position: relative;
-      margin-bottom: var(--space-3);
-    }
-    .name {
-      font-size: var(--text-2xl);
     }
     .status {
       margin-bottom: 0.875rem;

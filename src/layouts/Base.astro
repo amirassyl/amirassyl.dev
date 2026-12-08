@@ -1,6 +1,8 @@
 ---
 import '../styles/global.css';
 import { site } from '../data/site';
+import Ripple from '../components/Ripple.astro';
+import FlowerBrush from '../components/FlowerBrush.astro';
 import Corner from '../components/Corner.astro';
 import { fileVersion } from '../lib/assets';
 import { defaultImage, personSchema, serializeJsonLd, type JsonLd } from '../lib/structured-data';
@@ -17,11 +19,9 @@ interface Props {
   noindex?: boolean;
   /** Links shown after the home link at the top of inner pages, e.g. the section a page belongs to. */
   trail?: { href: string; label: string }[];
-  /** Use the wider column, for pages such as the video grid. */
-  wide?: boolean;
 }
 
-const { title, description = site.description, type = 'website', publishedTime, structuredData, noindex = false, trail = [], wide = false } = Astro.props;
+const { title, description = site.description, type = 'website', publishedTime, structuredData, noindex = false, trail = [] } = Astro.props;
 const pageTitle = title ? `${title} · ${site.shortName}` : site.title;
 const origin = Astro.site ?? new URL(site.url);
 const canonical = new URL(Astro.url.pathname, origin);
@@ -73,22 +73,25 @@ const jsonLd = structuredData ? [structuredData].flat() : path === '/' ? [person
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>
-    {
-      path !== '/' && (
-        <header class:list={[wide ? 'wide' : 'wrap', 'crumb']}>
-          <nav aria-label="Breadcrumb">
-            <a class="crumb-name" href="/">{site.shortName}</a>
-            {trail.map((item) => (
-              <>
-                <span aria-hidden="true">/</span>
-                <a href={item.href}>{item.label}</a>
-              </>
-            ))}
-          </nav>
-          <Corner />
-        </header>
-      )
-    }
+    <header class="wrap crumb" data-flower-header={path === '/' ? '' : undefined}>
+      {path === '/' && <FlowerBrush />}
+      <nav aria-label="Breadcrumb">
+        {path === '/' ? (
+          <h1 class="name crumb-name ripple-big" aria-label={site.shortName} data-me data-ripple data-ripple-stagger="45">
+            <Ripple text={site.shortName} />
+          </h1>
+        ) : (
+          <a class="crumb-name" href="/" aria-label={site.shortName}><Ripple text={site.shortName} /></a>
+        )}
+        {trail.map((item) => (
+          <>
+            <span aria-hidden="true">/</span>
+            <a href={item.href}>{item.label}</a>
+          </>
+        ))}
+      </nav>
+      <Corner />
+    </header>
 
     <main id="main">
       <slot />
@@ -116,8 +119,9 @@ const jsonLd = structuredData ? [structuredData].flat() : path === '/' ? [person
   .skip:focus {
     left: var(--space-2);
   }
-  /* Inner pages get one quiet line back to the home page instead of a menu bar. */
+  /* Every portfolio page starts at the same column and baseline. */
   .crumb {
+    position: relative;
     padding-top: var(--space-page);
     margin-bottom: calc(var(--space-6) - var(--space-page));
     font-size: var(--text-sm);
@@ -129,10 +133,15 @@ const jsonLd = structuredData ? [structuredData].flat() : path === '/' ? [person
     justify-content: space-between;
     gap: var(--space-4);
   }
+  @media (width > 64rem) {
+    .crumb {
+      margin-bottom: calc(var(--space-5) - var(--space-page));
+    }
+  }
   .crumb nav {
     display: flex;
     flex-wrap: wrap;
-    align-items: baseline;
+    align-items: center;
     gap: 0 var(--space-2);
   }
   .crumb a {
@@ -140,6 +149,10 @@ const jsonLd = structuredData ? [structuredData].flat() : path === '/' ? [person
   }
   /* The name looks the same as on the home page. */
   .crumb .crumb-name {
+    display: inline-flex;
+    align-items: center;
+    margin: 0;
+    line-height: var(--leading-tight);
     font-family: var(--font-heading);
     font-size: var(--text-base);
     font-weight: var(--weight-bold);
@@ -152,7 +165,7 @@ const jsonLd = structuredData ? [structuredData].flat() : path === '/' ? [person
   }
   /* Phones and touch screens: the links are about 44px tall. */
   @media (max-width: 40rem), (pointer: coarse) {
-    .crumb a {
+    .crumb a, .crumb-name {
       display: inline-flex;
       align-items: center;
       min-height: 2.75rem;

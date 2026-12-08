@@ -13,7 +13,6 @@
 (() => {
   const canHover = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
   const items = document.querySelectorAll('[data-preview]');
-  if (!canHover || items.length === 0) return;
   const lessMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   const NS = 'http://www.w3.org/2000/svg';
@@ -31,17 +30,6 @@
     return node;
   };
 
-  // Load every preview once so the first hover is not an empty cloud.
-  const ratios = new Map();
-  for (const item of items) {
-    const src = item.dataset.preview;
-    if (ratios.has(src)) continue;
-    ratios.set(src, 0.625);
-    const img = new Image();
-    img.onload = () => ratios.set(src, img.naturalHeight / img.naturalWidth);
-    img.src = src;
-  }
-
   const easeOut = (t) => 1 - Math.pow(1 - t, 3);
   const easeInOut = (t) => -(Math.cos(Math.PI * t) - 1) / 2;
   const offsetAt = (v) => -CONTRAST * (1 - v) * 1.15 + v; // alpha = CONTRAST * noise + offset
@@ -49,18 +37,10 @@
   let seed = 3;
   let layer = 40;
 
-  // One cloud = one floating picture with its own filter. Moving from one project
-  // to the next hands over between two clouds: the old one disperses in place while
-  // the new one condenses on the same spot, so there is never a hard swap.
-  const makeCloud = (n) => {
-    const box = document.createElement('div');
-    box.className = 'cloud-preview';
-    box.setAttribute('aria-hidden', 'true');
-    const svg = el('svg', { width: W, height: W * 0.625, viewBox: `0 0 ${W} ${W * 0.625}` });
-    const defs = el('defs', {}, svg);
+  function makeFilter(defs, id) {
     const filter = el(
       'filter',
-      { id: `cloud-preview-filter-${n}`, x: '0%', y: '0%', width: '100%', height: '100%', 'color-interpolation-filters': 'sRGB' },
+      { id, x: '0%', y: '0%', width: '100%', height: '100%', 'color-interpolation-filters': 'sRGB' },
       defs,
     );
     const turbulence = el(
@@ -99,6 +79,112 @@
     // Keep the cloud inside the picture's own rounded frame, so it forms and
     // disperses at exactly the size the finished picture has.
     el('feComposite', { in: 'hazy', in2: 'SourceAlpha', operator: 'in' }, filter);
+    return {
+      turbulence,
+      paint(p, leaving, swap = false) {
+        const q = 1 - p;
+        ramp.setAttribute('values', `0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  ${CONTRAST} 0 0 0 ${offsetAt(p).toFixed(3)}`);
+        // The vapour is a step ahead of the picture and only shows mid-transition.
+        const pv = Math.min(1, p + 0.3);
+        vapourRamp.setAttribute('values', `0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  ${CONTRAST * 0.6} 0 0 0 ${offsetAt(pv).toFixed(3)}`);
+        // Less vapour in a hand-over, so the change does not flash white.
+        const vapour = swap ? 0.35 : 0.95;
+        vapourAlpha.setAttribute('slope', (vapour * Math.sin(Math.PI * Math.min(1, p * 1.15))).toFixed(3));
+        warp.setAttribute('scale', ((leaving ? 95 : 55) * q).toFixed(1));
+        haze.setAttribute('stdDeviation', (5 * q * q).toFixed(2));
+        drift.setAttribute('dx', leaving ? (70 * q).toFixed(1) : 0);
+        drift.setAttribute('dy', leaving ? (-35 * q).toFixed(1) : 0);
+      },
+    };
+  }
+
+  function setupPrompts() {
+    const stack = document.querySelector('.prompt-stack');
+    const toggle = document.querySelector('.sound-toggle');
+    const chat = document.querySelector('.twin-inline .twin-bubble');
+    if (!stack || !toggle || !chat) return;
+    const [showGreeting, showSound, showConfirmation] = Array.from(stack.children, (node, index) => {
+      let progress = 0, target, frame;
+      return function show(visible) {
+        if (visible === target) return;
+        target = visible;
+        cancelAnimationFrame(frame);
+        node.inert = !visible;
+        if (visible) node.hidden = false;
+        const from = progress;
+        const to = visible ? 1 : 0;
+        const start = performance.now();
+        const duration = Math.abs(to - from) * (visible ? 320 : 160);
+        const rowHeight = node.offsetHeight + parseFloat(getComputedStyle(stack).rowGap);
+        function step(now) {
+          const t = lessMotion || !duration ? 1 : Math.min(1, (now - start) / duration);
+          if (t < 1) {
+            // A damped spring gives arrivals a quick rise and a small settle.
+            const eased = visible
+              ? 1 - Math.exp(-7 * t) * (Math.cos(7 * t) + Math.sin(7 * t))
+              : easeInOut(t);
+            progress = from + (to - from) * eased;
+            const remaining = 1 - progress;
+            node.style.transform = `translateY(${8 * remaining}px) scale(${1 - .12 * remaining})`;
+            node.style.opacity = String(Math.min(1, Math.max(0, progress)));
+            if (index) node.style.marginTop = `${-rowHeight * remaining}px`;
+            frame = requestAnimationFrame(step);
+          } else {
+            progress = to;
+            node.hidden = !visible;
+            node.style.transform = '';
+            node.style.opacity = '';
+            node.style.marginTop = '';
+          }
+        }
+        step(start);
+      };
+    });
+    const sound = stack.querySelector('button');
+    let ready = false, confirming = false;
+    const audible = () => document.documentElement.dataset.sound === 'on';
+    function update() {
+      const visible = chat.hidden;
+      showGreeting(visible);
+      showSound(visible && ready && !audible() && !confirming);
+      showConfirmation(visible && confirming);
+    }
+    sound.addEventListener('click', () => {
+      if (!audible()) toggle.click();
+      confirming = true;
+      update();
+      setTimeout(() => { confirming = false; update(); }, 2000);
+    });
+    new MutationObserver(update).observe(document.documentElement, { attributes: true, attributeFilter: ['data-sound'] });
+    new MutationObserver(update).observe(chat, { attributes: true, attributeFilter: ['hidden'] });
+    update();
+    setTimeout(() => { ready = true; update(); }, 3000);
+  }
+
+  setupPrompts();
+  if (!canHover || items.length === 0) return;
+
+  // Load every preview once so the first hover is not an empty cloud.
+  const ratios = new Map();
+  for (const item of items) {
+    const src = item.dataset.preview;
+    if (ratios.has(src)) continue;
+    ratios.set(src, 0.625);
+    const img = new Image();
+    img.onload = () => ratios.set(src, img.naturalHeight / img.naturalWidth);
+    img.src = src;
+  }
+
+  // One cloud = one floating picture with its own filter. Moving from one project
+  // to the next hands over between two clouds: the old one disperses in place while
+  // the new one condenses on the same spot, so there is never a hard swap.
+  const makeCloud = (n) => {
+    const box = document.createElement('div');
+    box.className = 'cloud-preview';
+    box.setAttribute('aria-hidden', 'true');
+    const svg = el('svg', { width: W, height: W * 0.625, viewBox: `0 0 ${W} ${W * 0.625}` });
+    const defs = el('defs', {}, svg);
+    const filter = makeFilter(defs, `cloud-preview-filter-${n}`);
     const clip = el('clipPath', { id: `cloud-preview-clip-${n}` }, defs);
     const clipRect = el('rect', { x: 0, y: 0, width: W, height: W * 0.625, rx: 10 }, clip);
     const group = el('g', { filter: `url(#cloud-preview-filter-${n})` }, svg);
@@ -135,7 +221,7 @@
           clipRect.setAttribute('height', h);
           this.height = h;
           seed = (seed % 97) + 11; // a new noise pattern each time
-          turbulence.setAttribute('seed', seed);
+          filter.turbulence.setAttribute('seed', seed);
           this.p = 0;
         }
         if (this.p === 0) {
@@ -206,22 +292,11 @@
         const p = this.p;
         const q = 1 - p; // how much cloud is left
         if (lessMotion) {
-          ramp.setAttribute('values', '0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0 1');
-          warp.setAttribute('scale', 0);
+          group.removeAttribute('filter');
           box.style.opacity = p.toFixed(3);
           return;
         }
-        ramp.setAttribute('values', `0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  ${CONTRAST} 0 0 0 ${offsetAt(p).toFixed(3)}`);
-        // The vapour is a step ahead of the picture and only shows mid-transition.
-        const pv = Math.min(1, p + 0.3);
-        vapourRamp.setAttribute('values', `0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  ${CONTRAST * 0.6} 0 0 0 ${offsetAt(pv).toFixed(3)}`);
-        // Less vapour in a hand-over, so the change does not flash white.
-        const vapour = this.swap ? 0.35 : 0.95;
-        vapourAlpha.setAttribute('slope', (vapour * Math.sin(Math.PI * Math.min(1, p * 1.15))).toFixed(3));
-        warp.setAttribute('scale', ((this.leaving ? 95 : 55) * q).toFixed(1));
-        haze.setAttribute('stdDeviation', (5 * q * q).toFixed(2));
-        drift.setAttribute('dx', this.leaving ? (70 * q).toFixed(1) : 0);
-        drift.setAttribute('dy', this.leaving ? (-35 * q).toFixed(1) : 0);
+        filter.paint(p, this.leaving, this.swap);
         box.style.setProperty('--lift', `${(this.leaving ? -16 * q : 6 * q).toFixed(1)}px`);
         // While it is thin the picture is washed out and pale, like vapour.
         box.style.setProperty('--mist', (1 + 0.15 * q).toFixed(3));

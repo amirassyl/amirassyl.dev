@@ -106,7 +106,6 @@
 
   /* Layout */
   --measure: 38rem; /* width of the single content column */
-  --measure-wide: 64rem; /* width of the video grid */
   --gutter: 1.25rem; /* minimum space left and right of the column */
   --col-label: 9.5rem; /* label column in two-column rows */
 
@@ -188,6 +187,7 @@
 }
 
 html {
+  scrollbar-gutter: stable;
   -webkit-text-size-adjust: 100%;
   background-color: var(--bg);
 }
@@ -307,13 +307,21 @@ a:hover {
   width: min(100% - 2 * var(--gutter), var(--measure));
   margin-inline: auto;
 }
-/* A wider column for pages that need the room, such as the video grid. */
-.wide {
-  width: min(100% - 2 * var(--gutter), var(--measure-wide));
-  margin-inline: auto;
-}
 .page {
   padding-block: var(--space-page);
+}
+/* The live homepage uses a 57rem frame: sprite, gap, then the reading column. */
+@media (width > 64rem) {
+  :root {
+    --measure: 42.5rem;
+    --pixie-width: 7.5rem;
+    --pixie-gap: var(--space-8);
+    --text-start: calc((100% - 57rem) / 2 + var(--pixie-width) + var(--pixie-gap));
+    --space-page: max(var(--space-7), (100svh - 37.25rem) / 2);
+  }
+  .wrap {
+    margin-inline-start: var(--text-start);
+  }
 }
 .section {
   margin-top: var(--space-section);
@@ -536,7 +544,7 @@ a[data-ripple]:hover {
 /* Pixel Amir (twin.js): stands on the bottom edge of the window; his speech bubble opens above him. */
 .twin {
   position: fixed;
-  right: var(--space-5);
+  right: var(--space-7);
   bottom: 0;
   z-index: 6;
   display: flex;
@@ -825,7 +833,7 @@ a[data-ripple]:hover {
 }
 @media (max-width: 40rem) {
   .twin {
-    right: var(--space-4);
+    right: var(--space-5);
   }
 }
 @supports not (width: round(down, 10px, 1px)) {
@@ -994,23 +1002,18 @@ html.previewing .cursor-trail {
   }
 }
 
-/* While the chat with Pixel Amir is open, the page behind it softens and dims a
-   touch. On the home page he stands in the text column's row, so only the column
-   steps back; elsewhere it is the whole main area. */
-.home .column,
-#main {
+/* Only the homepage softens its text while Pixie is speaking. */
+.home .column {
   transition:
     filter 0.3s ease,
     opacity 0.3s ease;
 }
-html:has(.twin-inline .twin-bubble:not([hidden])) .home .column,
-html:has(.twin:not(.twin-inline) .twin-bubble:not([hidden])) #main {
+html:has(.twin-inline .twin-bubble:not([hidden])) .home .column {
   filter: blur(3px);
   opacity: 0.6;
 }
 @media (prefers-reduced-motion: reduce) {
-  html:has(.twin-inline .twin-bubble:not([hidden])) .home .column,
-  html:has(.twin:not(.twin-inline) .twin-bubble:not([hidden])) #main {
+  html:has(.twin-inline .twin-bubble:not([hidden])) .home .column {
     filter: none;
   }
 }

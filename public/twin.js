@@ -531,41 +531,6 @@
     input.focus();
   }
 
-  // The "say hi :)" pill beside him (home page) takes turns with a sound reminder while
-  // sound is off, so visitors who never open the chat still hear about it. Tapping the
-  // reminder turns sound on; after that the pill just says hi again.
-  const hi = slot?.querySelector('.twin-hi');
-  const toggle = document.querySelector('.sound-toggle');
-  if (hi && toggle) {
-    const HI = hi.textContent;
-    const touch = !matchMedia('(hover: hover) and (pointer: fine)').matches;
-    const SOUND = `${touch ? 'tap' : 'click'} here for sound 🔊`;
-    const soundOn = () => document.documentElement.dataset.sound === 'on';
-    let showingSound = false;
-    const show = (text, isSound) => {
-      showingSound = isSound;
-      hi.classList.toggle('is-sound', isSound);
-      if (lessMotion) return void (hi.textContent = text);
-      hi.classList.add('is-swapping');
-      setTimeout(() => {
-        hi.textContent = text;
-        hi.classList.remove('is-swapping');
-      }, 180);
-    };
-    const cycle = () => {
-      if (soundOn()) return void (showingSound && show(HI, false));
-      show(showingSound ? HI : SOUND, !showingSound);
-      setTimeout(cycle, showingSound ? 3500 : 5000);
-    };
-    if (!soundOn()) setTimeout(cycle, 3000);
-    hi.addEventListener('click', () => {
-      if (!showingSound) return;
-      if (!soundOn()) toggle.click(); // inside the tap, so the browser lets it play
-      show('there we go 🔊', false);
-      setTimeout(() => show(HI, false), 2000);
-    });
-  }
-
   // A lockout or strikes from earlier in this tab carry over a page change.
   if (lockedOut()) lockOut();
   else setMood();
