@@ -13,26 +13,24 @@
     return path;
   });
   let nextShape = Math.floor(Math.random() * outlines.length);
-  let lastScroll = scrollY;
-  let lastDraw = -Infinity;
   let timer = 0;
   let lastBed;
-  let scrollQueued = false;
   const random = (a, b) => a + Math.random() * (b - a);
 
   // Look for a clear square in the visible portion of the section. Text ranges
   // measure the ink column even when its link has a full-width tap target.
   function clearSpot(bed) {
     const rect = bed.getBoundingClientRect();
-    const header = bed.parentElement.hasAttribute('data-twin-slot');
+    const header = bed.parentElement.hasAttribute('data-flower-header');
     const minY = Math.max(0, -rect.top);
     const maxY = Math.min(rect.height, innerHeight - rect.top);
     const maxSide = Math.min(header ? 83 : 106, rect.width, maxY - minY);
     if (maxSide < 40) return;
     const blockers = [];
+    const twin = document.querySelector('.twin-me');
+    if (twin) blockers.push(twin.getBoundingClientRect());
     if (header) {
-      const pill = bed.parentElement.querySelector('.twin-hi');
-      if (pill) blockers.push(pill.getBoundingClientRect());
+      for (const el of bed.parentElement.querySelectorAll('.name, .corner')) blockers.push(el.getBoundingClientRect());
     } else {
       const range = document.createRange();
       for (const el of bed.parentElement.querySelectorAll('.label, a, .org, .meta')) {
@@ -78,18 +76,24 @@
         backgroundSize: '600% 100%', opacity: '0',
       });
       group.append(bloom);
+      const timing = { duration: 4400, delay: i * 45 };
       bloom.animate([
-        { opacity: 0, backgroundPosition: '0% 0', offset: 0, easing: 'steps(5, end)' },
-        { opacity: 1, backgroundPosition: '100% 0', offset: 0.13 },
-        { opacity: 1, backgroundPosition: '100% 0', offset: 0.77, easing: 'steps(5, end)' },
-        { opacity: 0, backgroundPosition: '0% 0', offset: 1 },
-      ], { duration: 3400, delay: i * 33 });
+        { backgroundPosition: '0% 0', offset: 0, easing: 'steps(5, end)' },
+        { backgroundPosition: '100% 0', offset: 0.24 },
+        { backgroundPosition: '100% 0', offset: 0.70, easing: 'steps(5, end)' },
+        { backgroundPosition: '0% 0', offset: 1 },
+      ], timing);
+      bloom.animate([
+        { opacity: 0, offset: 0, easing: 'ease-in-out' },
+        { opacity: 1, offset: 0.20 },
+        { opacity: 1, offset: 0.68, easing: 'ease-in-out' },
+        { opacity: 0, offset: 1 },
+      ], timing);
     }
     bed.replaceChildren(group);
   }
 
   function sweep() {
-    scrollQueued = false;
     clearTimeout(timer);
     if (!enabled.matches || document.hidden) return;
     const center = innerHeight * 0.53;
@@ -107,29 +111,18 @@
       if (lastBed && lastBed !== bed) lastBed.replaceChildren();
       paint(bed, spot);
       lastBed = bed;
-      lastDraw = performance.now();
-      lastScroll = scrollY;
       break;
     }
-    timer = setTimeout(sweep, random(5400, 6800));
-  }
-
-  function onScroll() {
-    if (scrollQueued || !enabled.matches || document.hidden || Math.abs(scrollY - lastScroll) < Math.max(84, innerHeight * 0.24)) return;
-    clearTimeout(timer);
-    scrollQueued = true;
-    timer = setTimeout(sweep, Math.max(40, 1150 - (performance.now() - lastDraw)));
+    timer = setTimeout(sweep, random(15500, 19500));
   }
 
   function sync() {
-    scrollQueued = false;
     clearTimeout(timer);
     for (const bed of beds) bed.replaceChildren();
     lastBed = undefined;
-    if (enabled.matches && !document.hidden) timer = setTimeout(sweep, 100);
+    if (enabled.matches && !document.hidden) timer = setTimeout(sweep, random(1100, 1800));
   }
-  addEventListener('scroll', onScroll, { passive: true });
-  addEventListener('resize', sync);
+  // Each sweep measures the current viewport. Scrolling never shortens the pause.
   enabled.addEventListener('change', sync);
   document.addEventListener('visibilitychange', sync);
   sync();

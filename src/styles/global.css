@@ -845,6 +845,20 @@ a[data-ripple]:hover {
 }
 
 @media (hover: none) and ((max-width: 52rem) or (max-height: 32rem)) {
+  .twin.twin-inline {
+    position: fixed;
+    right: max(0.75rem, env(safe-area-inset-right));
+    bottom: max(0.5rem, env(safe-area-inset-bottom));
+    --twin-pixel: 2px;
+  }
+  .twin-inline .twin-bubble {
+    left: auto;
+    right: 0;
+    top: auto;
+    bottom: calc(100% + var(--space-2));
+    max-height: min(36rem, calc(100dvh - 6rem - env(safe-area-inset-bottom)));
+    transform-origin: 95% 100%;
+  }
   .twin-bubble {
     font-size: 1rem;
   }

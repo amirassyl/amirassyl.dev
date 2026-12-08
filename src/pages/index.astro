@@ -17,11 +17,11 @@ const hasVideos = videos.length > 0;
 <Base>
   <div class="home page">
     <div class="twin-slot" data-twin-slot>
-      <FlowerBrush />
       <span class="twin-hi" aria-hidden="true">say hi :)</span>
     </div>
     <div class="column">
-      <div class="head">
+      <div class="head" data-flower-header>
+        <FlowerBrush />
         <h1 class="name ripple-big" aria-label={site.shortName} data-me data-ripple data-ripple-stagger="45">
           <Ripple text={site.shortName} />
         </h1>
@@ -67,7 +67,7 @@ const hasVideos = videos.length > 0;
           </ul>
         </section>
 
-        <section>
+        <section class="contact">
           <FlowerBrush />
           <h2 class="label">Contact</h2>
           <ul class="plain links">
@@ -233,19 +233,16 @@ const hasVideos = videos.length > 0;
   @media (hover: none) and ((max-width: 52rem) or (max-height: 32rem)) {
     .home {
       max-width: 42.5rem;
-      padding-block: max(var(--space-5), env(safe-area-inset-top)) var(--space-7);
+      padding-block: max(var(--space-5), env(safe-area-inset-top)) env(safe-area-inset-bottom);
     }
     .twin-slot {
-      min-height: 6rem;
+      display: contents;
     }
     .twin-hi {
-      align-self: flex-end;
-      display: grid;
-      align-items: center;
-      min-height: 44px;
-      box-sizing: border-box;
+      display: none;
     }
     .head {
+      position: relative;
       margin-bottom: var(--space-3);
     }
     .name {
@@ -279,11 +276,17 @@ const hasVideos = videos.length > 0;
     .lists > section {
       position: relative;
     }
+    .contact {
+      padding-bottom: 6rem;
+    }
     .links {
-      padding-inline-end: clamp(4.5rem, 20vw, 7rem);
       display: flex;
-      flex-wrap: wrap;
-      gap: 0 var(--space-5);
+      flex-wrap: nowrap;
+      gap: 0;
+      justify-content: space-between;
+      max-width: 25rem;
+      font-size: clamp(0.8125rem, 3.75vw, 0.9375rem);
+      white-space: nowrap;
     }
     .plain .org[href] {
       display: flex;
