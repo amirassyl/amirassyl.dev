@@ -60,7 +60,7 @@ const hasVideos = videos.length > 0;
                   ) : (
                     <span class="org">{job.home.org}</span>
                   )}
-                  <span class="meta">{job.home.role} · {job.home.years}</span>
+                  <span class="meta">{job.home.role} <span class="years">· {job.home.years}</span></span>
                 </li>
               ))
             }
@@ -288,10 +288,22 @@ const hasVideos = videos.length > 0;
       font-size: var(--text-sm);
       white-space: nowrap;
     }
-    .plain .org[href] {
-      display: flex;
-      align-items: center;
+    .experience .years {
+      white-space: nowrap;
+    }
+    .experience li {
+      position: relative;
+      box-sizing: border-box;
       min-height: 44px;
+      align-content: center;
+      row-gap: 2px;
+      line-height: 1.35;
+    }
+    /* The employer and role share a tap target without separating their text. */
+    .experience .org[href]::after {
+      content: '';
+      position: absolute;
+      inset: 0;
     }
     .links a {
       min-width: 44px;
@@ -300,8 +312,8 @@ const hasVideos = videos.length > 0;
   /* Leave enough room for the role and dates as well as the employer. */
   @media (hover: none) and (min-width: 22.5rem) and ((max-width: 52rem) or (max-height: 32rem)) {
     .lists {
-      grid-template-columns: minmax(0, 0.46fr) minmax(0, 0.54fr);
-      column-gap: var(--space-4);
+      grid-template-columns: minmax(0, 0.345fr) minmax(0, 0.655fr);
+      column-gap: var(--space-3);
     }
     .contact {
       grid-column: 1 / -1;
