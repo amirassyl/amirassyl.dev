@@ -265,6 +265,20 @@ const hasVideos = videos.length > 0;
       color: var(--text);
       margin-bottom: var(--space-1);
     }
+    :is(.projects, .experience) > .label {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      font-size: var(--text-xs);
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    :is(.projects, .experience) > .label::after {
+      content: '';
+      flex: 1;
+      border-top: 1px solid var(--line);
+    }
     .lists :global(.list.compact > li), .links li {
       padding: 0;
     }
