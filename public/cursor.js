@@ -27,6 +27,8 @@
   // Magnets: the sound and day/night buttons (and anything marked data-magnet) pull the
   // dot to their centre once the pointer comes within REACH px, and lean toward the
   // pointer themselves. The dot then trails the pointer instead of sitting on it.
+  // Wide targets (the name) take a softer pull and lean through data-magnet-pull and
+  // data-magnet-lean, so the dot is not yanked to the middle of a long word.
   const MAGNETS = '.sound-toggle, .theme-toggle, [data-magnet]';
   const REACH = 30; // px around the button where the pull starts
   const DOT_PULL = 0.75; // share of the way from the pointer to the centre at full pull
@@ -57,7 +59,11 @@
       const dx = Math.max(left - px, 0, px - (left + r.width));
       const dy = Math.max(top - py, 0, py - (top + r.height));
       const d = Math.hypot(dx, dy);
-      if (d < REACH && (!best || d < best.d)) best = { el, d, cx: left + r.width / 2, cy: top + r.height / 2 };
+      if (d < REACH && (!best || d < best.d)) {
+        const pull = parseFloat(el.dataset.magnetPull) || DOT_PULL;
+        const leanMax = parseFloat(el.dataset.magnetLean) || LEAN_MAX;
+        best = { el, d, pull, leanMax, cx: left + r.width / 2, cy: top + r.height / 2 };
+      }
     }
     return best;
   };
@@ -81,11 +87,11 @@
     tx = px; ty = py;
     if (magnet) {
       const pull = 1 - magnet.d / REACH; // 1 on the button, 0 at the edge of reach
-      const k = DOT_PULL * (pull * pull * (3 - 2 * pull)); // smoothstep
+      const k = magnet.pull * (pull * pull * (3 - 2 * pull)); // smoothstep
       tx = px + (magnet.cx - px) * k;
       ty = py + (magnet.cy - py) * k;
       if (!still.matches) {
-        const clamp = (v) => Math.max(-LEAN_MAX, Math.min(LEAN_MAX, v));
+        const clamp = (v) => Math.max(-magnet.leanMax, Math.min(magnet.leanMax, v));
         lean(magnet.el, clamp((px - magnet.cx) * LEAN * pull), clamp((py - magnet.cy) * LEAN * pull));
       }
     }
