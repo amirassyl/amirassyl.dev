@@ -33,7 +33,19 @@
 
   // Switch with a circle that grows out of the button (to night) or shrinks back
   // into it (to day). Browsers without view transitions simply switch.
+  // Only one circle at a time: starting a view transition while another is still
+  // animating crashes Chrome's renderer ("Error code: 5"). A press mid-animation
+  // ends the running circle and switches instantly instead.
+  let active = null;
+
   function switchTo(theme, button) {
+    if (active) {
+      active.skipTransition();
+      active = null;
+      root.classList.remove('theme-shrinking', 'theme-growing');
+      paint(theme);
+      return;
+    }
     if (!document.startViewTransition || lessMotion.matches || !button) {
       paint(theme);
       return;
@@ -54,7 +66,9 @@
     root.classList.toggle('theme-shrinking', !toNight);
     root.classList.toggle('theme-growing', toNight);
     const transition = document.startViewTransition(() => paint(theme));
+    active = transition;
     transition.ready.then(() => {
+      if (active !== transition) return; // skipped before it started
       root.animate(
         { clipPath: toNight ? [small, full] : [full, small] },
         {
@@ -64,8 +78,12 @@
           pseudoElement: toNight ? '::view-transition-new(root)' : '::view-transition-old(root)',
         },
       );
+    }).catch(() => {}); // a skipped transition rejects `ready`; nothing to do
+    transition.finished.finally(() => {
+      if (active !== transition) return; // a newer press already cleaned up
+      active = null;
+      root.classList.remove('theme-shrinking', 'theme-growing');
     });
-    transition.finished.finally(() => root.classList.remove('theme-shrinking', 'theme-growing'));
   }
 
   paint(currentTheme());
