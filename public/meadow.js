@@ -48,7 +48,7 @@
   const CLOSE_MS = 120; // per frame while closing
   const HOLD_MS = [1800, 4200]; // how long a flower stays open
   const FADE_MS = 450; // the closed bud fading away
-  const MAX = 140; // flowers on screen at once
+  const MAX = 600; // flowers on screen at once (was 140; hold is unchanged, so lifetime still thins them out)
   const SPAWN_PER_MOVE = 2; // at most this many new flowers per pointer event
 
   // cursor flowers inside the oval (they replace trail.js's dots)
