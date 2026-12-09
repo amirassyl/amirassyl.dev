@@ -48,7 +48,7 @@
   const CLOSE_MS = 120; // per frame while closing
   const HOLD_MS = [1800, 4200]; // how long a flower stays open
   const FADE_MS = 450; // the closed bud fading away
-  const MAX = 140; // flowers on screen at once
+  const MAX = 600; // flowers on screen at once (was 140; hold is unchanged, so lifetime still thins them out)
   const SPAWN_PER_MOVE = 2; // at most this many new flowers per pointer event
 
   // cursor flowers inside the oval (they replace trail.js's dots)
@@ -239,11 +239,18 @@
   addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse' && e.button === 0) pressed = true; });
   for (const ev of ['pointerup', 'pointercancel', 'blur']) addEventListener(ev, () => { pressed = false; });
 
-  const pointer = { x: 0, y: 0, inside: false };
+  const pointer = { x: 0, y: 0, inside: false, t: 0, speed: 0 };
+  // pointer speed for the shimmer: px/ms smoothed, as 0 (slow drift) .. 1 (quick flick)
+  const speedLevel = () => 1 - Math.exp(-pointer.speed / 1.2);
   addEventListener('pointermove', (e) => {
     if (e.pointerType === 'touch') return;
-    const x = e.clientX, y = e.clientY;
-    pointer.x = x; pointer.y = y; pointer.inside = true;
+    const x = e.clientX, y = e.clientY, now = performance.now();
+    if (pointer.t) {
+      const dt = now - pointer.t;
+      const step = Math.hypot(x - pointer.x, y - pointer.y) / Math.max(4, dt);
+      pointer.speed = dt > 120 ? step : pointer.speed * 0.7 + step * 0.3; // after a pause, start fresh
+    }
+    pointer.x = x; pointer.y = y; pointer.t = now; pointer.inside = true;
     const m = meadowWeight(x, y);
     // the melody counts time spent past the oval's edge
     if (reach(x, y) < 1) outsideSince = 0;
@@ -257,12 +264,12 @@
     while (free.length && made < SPAWN_PER_MOVE && flowers.size < MAX) {
       const s = free.splice(Math.floor(Math.random() * free.length), 1)[0];
       if (Math.random() > 0.9 * Math.pow(s.depth, 1.4)) continue; // sparse where the meadow starts
-      window.sound?.shimmer?.(s.depth, melodyStep > 0, flowers.size); // softer while the melody plays
+      window.sound?.shimmer?.(s.depth, melodyStep > 0, flowers.size, speedLevel()); // softer while the melody plays
       plant(s);
       made++;
     }
   }, { passive: true });
-  root.addEventListener('pointerleave', () => { pointer.inside = false; outsideSince = 0; lastSprout = null; });
+  root.addEventListener('pointerleave', () => { pointer.inside = false; pointer.t = 0; pointer.speed = 0; outsideSince = 0; lastSprout = null; });
 
   // ---- melody ------------------------------------------------------------------
   // Linger out in the meadow (still or moving) and a slow melody starts; each note
