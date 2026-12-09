@@ -272,7 +272,9 @@
     }
     // Out in the flower meadow (meadow.js) the dots fade away and let the flowers take over.
     const meadowFade = window.meadow ? window.meadow.trailStrength(pointer.x, pointer.y) : 1;
-    const target = visible() ? (pointer.place || showFace ? 1 : pointer.overText ? TEXT_OPACITY : 1) * meadowFade : 0;
+    // The photo over the name and a place's flag always show in full: the name sits
+    // outside the meadow oval on the one-screen home page, where the fade would hide them.
+    const target = visible() ? (pointer.place || showFace ? 1 : (pointer.overText ? TEXT_OPACITY : 1) * meadowFade) : 0;
     if (pointer.place) shownPlace = PLACES[pointer.place] || null;
     morph += ((pointer.place && shownPlace ? 1 : 0) - morph) * Math.min(1, elapsed * MORPH_SPEED);
     if (morph < 0.01) morph = 0;

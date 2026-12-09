@@ -124,6 +124,18 @@
   }, { passive: true });
 
   addEventListener('pointerover', (e) => setState(e.target), { passive: true });
+
+  // Where the dot is, the click lands: when the dot has been pulled onto a magnet but
+  // the real pointer is still just outside it, hand the click to the magnet.
+  addEventListener('click', (e) => {
+    if (!magnet || !root.classList.contains('cursor-on')) return;
+    const el = magnet.el;
+    if (!el.matches('button, a[href]') || el.contains(e.target)) return;
+    if (e.target instanceof Element && e.target.closest('a[href], button, input, textarea, select, label')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    el.click();
+  }, true);
   addEventListener('pointerdown', () => dot.classList.add('is-pressed'), { passive: true });
   addEventListener('pointerup', () => dot.classList.remove('is-pressed'), { passive: true });
   // leaving the window, or entering an iframe (it gets the native cursor)

@@ -124,6 +124,7 @@ const jsonLd = structuredData ? [structuredData].flat() : path === '/' ? [person
   /* Every portfolio page starts at the same column and baseline. */
   .crumb {
     position: relative;
+    z-index: 1; /* the page's top padding slides up under the header (negative margin below); keep the name and buttons on top so they get the pointer */
     padding-top: var(--space-page);
     margin-bottom: calc(var(--space-6) - var(--space-page));
     font-size: var(--text-sm);
