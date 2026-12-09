@@ -62,7 +62,7 @@
       if (d < REACH && (!best || d < best.d)) {
         const pull = parseFloat(el.dataset.magnetPull) || DOT_PULL;
         const leanMax = parseFloat(el.dataset.magnetLean) || LEAN_MAX;
-        best = { el, d, pull, leanMax, cx: left + r.width / 2, cy: top + r.height / 2 };
+        best = { el, d, pull, leanMax, grow: el.dataset.magnetGrow !== 'false', cx: left + r.width / 2, cy: top + r.height / 2 };
       }
     }
     return best;
@@ -70,7 +70,7 @@
 
   const updateGrow = () => {
     clearTimeout(shrinkTimer);
-    if (hoverGrow || magnet) dot.classList.add('is-grown');
+    if (hoverGrow || (magnet && magnet.grow)) dot.classList.add('is-grown');
     else shrinkTimer = setTimeout(() => dot.classList.remove('is-grown'), SHRINK_DELAY);
   };
 
@@ -103,8 +103,31 @@
       else if (!queued) { queued = true; requestAnimationFrame(frame); }
     } else { x = tx; y = ty; }
     dot.style.transform = `translate3d(${x}px, ${y}px, 0)`;
-    window.cursorDot = { x, y }; // trail.js grows the portrait out of the dot
+    // trail.js grows the portrait out of the dot and sends it back along the dot's path
+    const now = performance.now();
+    path.push({ x, y, t: now });
+    while (path.length > 2 && now - path[0].t > PATH_MS) path.shift();
+    cursorDot.x = x;
+    cursorDot.y = y;
   };
+
+  // The dot's recent path, so the portrait can retrace it (see trail.js).
+  const PATH_MS = 600;
+  const path = [];
+  const cursorDot = (window.cursorDot = {
+    x, y,
+    // the point `dist` px back along the path the dot came in on (or the oldest one kept)
+    back(dist) {
+      let left = dist;
+      for (let i = path.length - 1; i > 0; i--) {
+        const a = path[i], b = path[i - 1];
+        const seg = Math.hypot(a.x - b.x, a.y - b.y);
+        if (seg >= left) return { x: a.x + (b.x - a.x) * (left / seg), y: a.y + (b.y - a.y) * (left / seg) };
+        left -= seg;
+      }
+      return path.length ? { x: path[0].x, y: path[0].y } : { x: this.x, y: this.y };
+    },
+  });
 
   const setState = (target) => {
     const el = target instanceof Element ? target : null;

@@ -78,7 +78,7 @@ const jsonLd = structuredData ? [structuredData].flat() : path === '/' ? [person
       {path === '/' && <FlowerBrush />}
       <nav aria-label="Breadcrumb">
         {path === '/' ? (
-          <h1 class="name crumb-name ripple-big" aria-label={site.shortName} data-me data-ripple data-ripple-stagger="45" data-magnet data-magnet-pull="0.6" data-magnet-lean="4">
+          <h1 class="name crumb-name ripple-big" aria-label={site.shortName} data-me data-ripple data-ripple-stagger="45" data-magnet data-magnet-pull="0.6" data-magnet-lean="4" data-magnet-grow="false">
             <Ripple text={site.shortName} />
           </h1>
         ) : (

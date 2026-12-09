@@ -117,6 +117,11 @@
   let birth = 0;
   const BIRTH_SPEED = 2.4; // per second, about 0.4 s each way
   const BIRTH_RADIUS = 6; // px, the cursor dot's resting radius
+  // The photo first heads back along the path the dot came in on, then curves round to
+  // its spot: a curve whose bend sits BIRTH_BACK px back along that path (doubled, since
+  // a curve only gets about halfway to its bending point).
+  const BIRTH_BACK = 80; // px
+  let birthBend = null;
   const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
   let portraitHome = null; // the photo's spot left of the name, or null when there is no room there
   let shownPlace = null; // the place whose emoji is on screen, kept while it morphs back
@@ -273,6 +278,11 @@
     const showFace = pointer.me && portraitReady;
     face += ((showFace ? 1 : 0) - face) * Math.min(1, elapsed * MORPH_SPEED);
     if (face < 0.01) face = 0;
+    if (showFace && birth === 0) {
+      const dotNow = window.cursorDot;
+      const back = dotNow && dotNow.back ? dotNow.back(BIRTH_BACK) : null;
+      birthBend = back ? { x: dotNow.x + (back.x - dotNow.x) * 2, y: dotNow.y + (back.y - dotNow.y) * 2 } : null;
+    }
     birth += ((showFace ? 1 : 0) - birth) > 0
       ? Math.min(1 - birth, elapsed * BIRTH_SPEED)
       : -Math.min(birth, elapsed * BIRTH_SPEED);
@@ -326,8 +336,10 @@
         y: pointer.y + Math.sin(PORTRAIT_ANGLE) * PORTRAIT_DISTANCE,
       };
       const t = ease(birth);
-      const x = from.x + (home.x - from.x) * t;
-      const y = from.y + (home.y - from.y) * t;
+      // with no path to follow (the pointer was still), a straight line
+      const bend = birthBend || { x: (from.x + home.x) / 2, y: (from.y + home.y) / 2 };
+      const x = (1 - t) * (1 - t) * from.x + 2 * (1 - t) * t * bend.x + t * t * home.x;
+      const y = (1 - t) * (1 - t) * from.y + 2 * (1 - t) * t * bend.y + t * t * home.y;
       const radius = BIRTH_RADIUS + (PORTRAIT_RADIUS - BIRTH_RADIUS) * ease(Math.min(1, birth * 1.25));
       ctx.save();
       ctx.globalAlpha = 1;
