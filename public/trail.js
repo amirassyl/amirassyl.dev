@@ -117,11 +117,11 @@
   let birth = 0;
   const BIRTH_SPEED = 2.4; // per second, about 0.4 s each way
   const BIRTH_RADIUS = 6; // px, the cursor dot's resting radius
-  // The photo first heads back along the path the dot came in on, then curves round to
-  // its spot: a curve whose bend sits BIRTH_BACK px back along that path (doubled, since
-  // a curve only gets about halfway to its bending point).
-  const BIRTH_BACK = 80; // px
-  let birthBend = null;
+  // The photo shoots out of the dot the way the pointer was moving (left to right: it
+  // lands to the right; bottom up: above) and stays there while the pointer is on the name.
+  // The direction comes from the dot's last BIRTH_LOOK px of path.
+  const BIRTH_LOOK = 40; // px
+  let birthHome = null;
   const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
   let portraitHome = null; // the photo's spot left of the name, or null when there is no room there
   let shownPlace = null; // the place whose emoji is on screen, kept while it morphs back
@@ -212,7 +212,8 @@
     // The first dot carries the photo: over the name it moves to the left of the
     // name and stays there, however the cursor moves along the word.
     if (dot === dots[0] && face > 0) {
-      const home = portraitHome || {
+      // the pointer's direction; if it arrived still, the old spot left of the name
+      const home = birthHome || portraitHome || {
         x: pointer.x + Math.cos(PORTRAIT_ANGLE) * PORTRAIT_DISTANCE,
         y: pointer.y + Math.sin(PORTRAIT_ANGLE) * PORTRAIT_DISTANCE,
       };
@@ -279,9 +280,18 @@
     face += ((showFace ? 1 : 0) - face) * Math.min(1, elapsed * MORPH_SPEED);
     if (face < 0.01) face = 0;
     if (showFace && birth === 0) {
+      birthHome = null;
       const dotNow = window.cursorDot;
-      const back = dotNow && dotNow.back ? dotNow.back(BIRTH_BACK) : null;
-      birthBend = back ? { x: dotNow.x + (back.x - dotNow.x) * 2, y: dotNow.y + (back.y - dotNow.y) * 2 } : null;
+      const back = dotNow && dotNow.back ? dotNow.back(BIRTH_LOOK) : null;
+      const dx = back ? dotNow.x - back.x : 0, dy = back ? dotNow.y - back.y : 0;
+      const len = Math.hypot(dx, dy);
+      if (len > 4) {
+        const margin = PORTRAIT_RADIUS + 8; // keep the whole photo on screen
+        birthHome = {
+          x: Math.min(window.innerWidth - margin, Math.max(margin, dotNow.x + (dx / len) * PORTRAIT_DISTANCE)),
+          y: Math.min(window.innerHeight - margin, Math.max(margin, dotNow.y + (dy / len) * PORTRAIT_DISTANCE)),
+        };
+      }
     }
     birth += ((showFace ? 1 : 0) - birth) > 0
       ? Math.min(1 - birth, elapsed * BIRTH_SPEED)
@@ -331,15 +341,13 @@
     if (birth > 0 && portraitReady) {
       // The photo, cut to a circle, coming out of the cursor dot and gliding home.
       const from = window.cursorDot || pointer;
-      const home = portraitHome || {
+      const home = birthHome || portraitHome || {
         x: pointer.x + Math.cos(PORTRAIT_ANGLE) * PORTRAIT_DISTANCE,
         y: pointer.y + Math.sin(PORTRAIT_ANGLE) * PORTRAIT_DISTANCE,
       };
       const t = ease(birth);
-      // with no path to follow (the pointer was still), a straight line
-      const bend = birthBend || { x: (from.x + home.x) / 2, y: (from.y + home.y) / 2 };
-      const x = (1 - t) * (1 - t) * from.x + 2 * (1 - t) * t * bend.x + t * t * home.x;
-      const y = (1 - t) * (1 - t) * from.y + 2 * (1 - t) * t * bend.y + t * t * home.y;
+      const x = from.x + (home.x - from.x) * t;
+      const y = from.y + (home.y - from.y) * t;
       const radius = BIRTH_RADIUS + (PORTRAIT_RADIUS - BIRTH_RADIUS) * ease(Math.min(1, birth * 1.25));
       ctx.save();
       ctx.globalAlpha = 1;

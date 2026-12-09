@@ -103,7 +103,7 @@
       else if (!queued) { queued = true; requestAnimationFrame(frame); }
     } else { x = tx; y = ty; }
     dot.style.transform = `translate3d(${x}px, ${y}px, 0)`;
-    // trail.js grows the portrait out of the dot and sends it back along the dot's path
+    // trail.js grows the portrait out of the dot, in the direction the dot was moving
     const now = performance.now();
     path.push({ x, y, t: now });
     while (path.length > 2 && now - path[0].t > PATH_MS) path.shift();
@@ -111,7 +111,7 @@
     cursorDot.y = y;
   };
 
-  // The dot's recent path, so the portrait can retrace it (see trail.js).
+  // The dot's recent path, so trail.js can tell which way it was heading.
   const PATH_MS = 600;
   const path = [];
   const cursorDot = (window.cursorDot = {
