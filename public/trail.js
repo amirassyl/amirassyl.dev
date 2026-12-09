@@ -111,6 +111,13 @@
     portrait.src = portraitUrl;
   }
   let face = 0; // 0 = plain dots, 1 = the photo fully shown
+  // The photo is born from the cursor dot (cursor.js): it starts at the dot's size on
+  // the dot, then grows as it glides to its spot left of the name; on leaving it
+  // shrinks back into the dot. 0 = inside the dot, 1 = home at full size.
+  let birth = 0;
+  const BIRTH_SPEED = 2.4; // per second, about 0.4 s each way
+  const BIRTH_RADIUS = 6; // px, the cursor dot's resting radius
+  const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
   let portraitHome = null; // the photo's spot left of the name, or null when there is no room there
   let shownPlace = null; // the place whose emoji is on screen, kept while it morphs back
   let morph = 0; // 0 = plain dots, 1 = fully emoji
@@ -266,15 +273,19 @@
     const showFace = pointer.me && portraitReady;
     face += ((showFace ? 1 : 0) - face) * Math.min(1, elapsed * MORPH_SPEED);
     if (face < 0.01) face = 0;
-    if (plain !== face > 0) {
-      plain = face > 0;
+    birth += ((showFace ? 1 : 0) - birth) > 0
+      ? Math.min(1 - birth, elapsed * BIRTH_SPEED)
+      : -Math.min(birth, elapsed * BIRTH_SPEED);
+    root.classList.toggle('portrait-on', birth > 0);
+    if (plain !== (face > 0 || birth > 0)) {
+      plain = face > 0 || birth > 0;
       blend();
     }
     // Out in the flower meadow (meadow.js) the dots fade away and let the flowers take over.
     const meadowFade = window.meadow ? window.meadow.trailStrength(pointer.x, pointer.y) : 1;
     // The photo over the name and a place's flag always show in full: the name sits
     // outside the meadow oval on the one-screen home page, where the fade would hide them.
-    const target = visible() ? (pointer.place || showFace ? 1 : (pointer.overText ? TEXT_OPACITY : 1) * meadowFade) : 0;
+    const target = visible() ? (pointer.place || showFace || birth > 0 ? 1 : (pointer.overText ? TEXT_OPACITY : 1) * meadowFade) : 0;
     if (pointer.place) shownPlace = PLACES[pointer.place] || null;
     morph += ((pointer.place && shownPlace ? 1 : 0) - morph) * Math.min(1, elapsed * MORPH_SPEED);
     if (morph < 0.01) morph = 0;
@@ -307,21 +318,29 @@
         ctx.fillText(shownPlace.emoji, dot.x, dot.y);
       }
     });
-    if (face > 0) {
-      // The photo, cut to a circle, growing out of the first dot.
-      const dot = dots[0];
-      const radius = dot.radius + (PORTRAIT_RADIUS - dot.radius) * face;
+    if (birth > 0 && portraitReady) {
+      // The photo, cut to a circle, coming out of the cursor dot and gliding home.
+      const from = window.cursorDot || pointer;
+      const home = portraitHome || {
+        x: pointer.x + Math.cos(PORTRAIT_ANGLE) * PORTRAIT_DISTANCE,
+        y: pointer.y + Math.sin(PORTRAIT_ANGLE) * PORTRAIT_DISTANCE,
+      };
+      const t = ease(birth);
+      const x = from.x + (home.x - from.x) * t;
+      const y = from.y + (home.y - from.y) * t;
+      const radius = BIRTH_RADIUS + (PORTRAIT_RADIUS - BIRTH_RADIUS) * ease(Math.min(1, birth * 1.25));
       ctx.save();
+      ctx.globalAlpha = 1;
       ctx.beginPath();
-      ctx.arc(dot.x, dot.y, radius, 0, Math.PI * 2);
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
       ctx.clip();
-      ctx.drawImage(portrait, dot.x - radius, dot.y - radius, radius * 2, radius * 2);
+      ctx.drawImage(portrait, x - radius, y - radius, radius * 2, radius * 2);
       ctx.restore();
     }
     ctx.globalAlpha = 1;
 
     // Stop drawing once the dots are hidden and have faded out.
-    if (!visible() && opacity < 0.01) {
+    if (!visible() && opacity < 0.01 && birth === 0) {
       opacity = 0;
       ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
       frame = 0;

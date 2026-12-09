@@ -103,6 +103,7 @@
       else if (!queued) { queued = true; requestAnimationFrame(frame); }
     } else { x = tx; y = ty; }
     dot.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+    window.cursorDot = { x, y }; // trail.js grows the portrait out of the dot
   };
 
   const setState = (target) => {

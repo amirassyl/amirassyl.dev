@@ -1066,6 +1066,10 @@ html.cursor-on .cursor-dot {
 .cursor-dot.is-grown span {
   transform: scale(1);
 }
+/* While the portrait comes out of the dot over the name (trail.js), the dot stays small */
+html.portrait-on .cursor-dot span {
+  transform: scale(var(--cursor-rest));
+}
 .cursor-dot.is-pressed span {
   transform: scale(calc(var(--cursor-rest) * var(--cursor-press)));
 }
