@@ -297,15 +297,15 @@
   // Linger out in the meadow and a slow melody (MELODY) plays in the same voice.
   const CHORD = [261.63, 329.63, 392.0, 493.88, 587.33, 739.99]; // C E G B D F#
   const SHIMMER = {
-    gap: [120, 55], // ms between two shimmer notes at most: sparse meadow -> full meadow
-    voices: [8, 14], // notes sounding at once at most: sparse -> full
+    gap: [120, 45], // ms between two shimmer notes at most: sparse meadow -> full meadow
+    voices: [8, 18], // notes sounding at once at most: sparse -> full
     peak: [0.015, 0.026], // volume: just past the edge -> deep in the meadow
     fullness: [0.55, 1.35], // volume multiplier: one flower open -> a full meadow
     sparkle: 0.18, // level of the extra octave-and-a-fifth overtone in a full meadow
     attack: 0.7, // s to swell in
     release: 3.4, // s to fade out
     wet: [0.6, 0.78], // share sent to the reverb: sparse -> full
-    full: 40, // flowers open that count as a full meadow (about 1 - 1/e of the way)
+    full: 160, // flowers open for about 1 - 1/e of the way to full; keeps building up to meadow.js MAX (600)
   };
   // how full the meadow is right now, 0..1, from the number of open flowers meadow.js reports
   const meadowFull = (count) => 1 - Math.exp(-(count || 0) / SHIMMER.full);
