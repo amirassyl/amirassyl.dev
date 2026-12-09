@@ -36,6 +36,7 @@ const rippleVersion = fileVersion('public/ripple.js');
 const themeVersion = fileVersion('public/theme.js');
 const soundVersion = fileVersion('public/sound.js');
 const twinVersion = fileVersion('public/twin.js');
+const cursorVersion = fileVersion('public/cursor.js');
 const portraitVersion = fileVersion('public/me.jpg');
 const jsonLd = structuredData ? [structuredData].flat() : path === '/' ? [personSchema(origin)] : [];
 ---
@@ -101,6 +102,7 @@ const jsonLd = structuredData ? [structuredData].flat() : path === '/' ? [person
     <script is:inline defer src={`/meadow.js?v=${meadowVersion}`} data-frames="/meadow/" data-species="9"></script>
     <script is:inline defer src={`/ripple.js?v=${rippleVersion}`}></script>
     <script is:inline defer src={`/twin.js?v=${twinVersion}`}></script>
+    <script is:inline defer src={`/cursor.js?v=${cursorVersion}`}></script>
     <slot name="scripts" />
   </body>
 </html>

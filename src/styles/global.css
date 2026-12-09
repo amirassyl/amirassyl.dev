@@ -29,6 +29,12 @@
   --glass-shine: rgb(255 255 255 / 0.85);
   --glass-shadow: rgb(0 0 0 / 0.22);
 
+  /* Cursor (public/cursor.js): a white dot in difference blend, so it inverts what it covers */
+  --cursor-size: 46px; /* size over links and buttons */
+  --cursor-rest: 0.26; /* share of that size elsewhere (about 12px) */
+  --cursor-press: 0.82; /* squeeze while the button is held */
+  --cursor-time: 200ms;
+
   /* Pixel Amir in the bottom-right corner: his colours, from the photos */
   --twin-pixel: 3px; /* one sprite pixel on screen; in modern browsers it follows the window (see Pixel Amir below) */
   --twin-height: 18svh; /* how tall he stands, as a share of the window height */
@@ -1015,5 +1021,64 @@ html:has(.twin-inline .twin-bubble:not([hidden])) .home .column {
 @media (prefers-reduced-motion: reduce) {
   html:has(.twin-inline .twin-bubble:not([hidden])) .home .column {
     filter: none;
+  }
+}
+
+/* Inverse dot cursor (public/cursor.js). The native pointer hides only once the dot
+   has seen a mouse move; text fields keep their caret and the dot steps aside. */
+html.cursor-on,
+html.cursor-on * {
+  cursor: none !important;
+}
+html.cursor-on :is(input:not([type='checkbox'], [type='radio'], [type='submit'], [type='button']), textarea, [contenteditable='']),
+html.cursor-on [contenteditable='true'] {
+  cursor: text !important;
+}
+.cursor-dot {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 2147483647;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  mix-blend-mode: difference;
+  display: none;
+}
+html.cursor-on .cursor-dot {
+  display: block;
+}
+.cursor-dot span {
+  position: absolute;
+  left: calc(var(--cursor-size) / -2);
+  top: calc(var(--cursor-size) / -2);
+  width: var(--cursor-size);
+  height: var(--cursor-size);
+  border-radius: 50%;
+  background: #fff;
+  transform: scale(var(--cursor-rest));
+  transition: transform var(--cursor-time) var(--twin-spring), opacity 0.15s ease;
+}
+.cursor-dot.is-grown span {
+  transform: scale(1);
+}
+.cursor-dot.is-pressed span {
+  transform: scale(calc(var(--cursor-rest) * var(--cursor-press)));
+}
+.cursor-dot.is-grown.is-pressed span {
+  transform: scale(var(--cursor-press));
+}
+.cursor-dot.is-hidden span,
+.cursor-dot.is-out span {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cursor-dot span {
+    transition: opacity 0.15s ease;
+  }
+}
+@media print {
+  .cursor-dot {
+    display: none !important;
   }
 }
