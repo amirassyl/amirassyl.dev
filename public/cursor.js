@@ -9,6 +9,10 @@
   if (!fine.matches) return;
 
   const GROW = 'a[href], button, [role="button"], summary, label, select, input[type="checkbox"], input[type="radio"], input[type="submit"], [data-cursor="grow"]';
+  // inside a list column (home Projects / Experience / Contact, project and post lists)
+  // the dot stays big from item to item instead of pulsing on every gap
+  const GROUP = '.lists ul, ul.list, [data-cursor-group]';
+  const SHRINK_DELAY = 160; // ms; also bridges gaps between links elsewhere
   const TEXT = 'input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]), textarea, [contenteditable=""], [contenteditable="true"]';
 
   const dot = document.createElement('div');
@@ -18,7 +22,7 @@
   document.body.appendChild(dot);
 
   const root = document.documentElement;
-  let x = -100, y = -100, queued = false;
+  let x = -100, y = -100, queued = false, shrinkTimer = 0;
 
   const draw = () => {
     queued = false;
@@ -29,7 +33,10 @@
     const el = target instanceof Element ? target : null;
     const inText = !!el?.closest(TEXT);
     dot.classList.toggle('is-hidden', inText);
-    dot.classList.toggle('is-grown', !inText && !!el?.closest(GROW));
+    const grow = !inText && !!(el?.closest(GROW) || el?.closest(GROUP));
+    clearTimeout(shrinkTimer);
+    if (grow) dot.classList.add('is-grown');
+    else shrinkTimer = setTimeout(() => dot.classList.remove('is-grown'), SHRINK_DELAY);
   };
 
   addEventListener('pointermove', (e) => {
