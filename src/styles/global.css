@@ -1034,6 +1034,10 @@ html.cursor-on :is(input:not([type='checkbox'], [type='radio'], [type='submit'],
 html.cursor-on [contenteditable='true'] {
   cursor: text !important;
 }
+/* Magnet buttons lean toward the pointer (cursor.js sets translate) */
+html.cursor-on :is(.sound-toggle, .theme-toggle, [data-magnet]) {
+  transition: color var(--transition), translate 0.16s ease-out;
+}
 .cursor-dot {
   position: fixed;
   top: 0;
