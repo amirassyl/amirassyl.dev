@@ -6,7 +6,6 @@ context: c0mpiled-15 hackathon, Shibuya · with Lois Leung
 period: December 2026
 stack: [TypeScript, Node.js, Codex, Claude Agent SDK, Playwright, Git worktrees, Cloudflare Workers]
 repo: https://github.com/amirassyl/swe-factory
-demo: https://amirassyl.dev/swe-factory/
 image: /projects/swe-factory.jpg
 imageAlt: "Scramble dashboard: a pixel-art office where eight agents sit at labelled desks, with a progress bar from Instructions to Launch"
 order: 1
