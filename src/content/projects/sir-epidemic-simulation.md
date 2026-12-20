@@ -7,7 +7,7 @@ stack: [Python, NumPy, Matplotlib, Jupyter]
 repo: https://github.com/amirassyl/sir-epidemic-simulation
 image: /projects/sir-epidemic-simulation.jpg
 imageAlt: "SIR curves for Karaganda over 250 days"
-order: 4
+order: 5
 featured: true
 ---
 

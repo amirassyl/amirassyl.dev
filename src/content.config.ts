@@ -17,6 +17,9 @@ const projects = defineCollection({
     // Screenshot or figure in public/projects/, shown on the project page and as the hover preview on the home page.
     image: z.string().optional(),
     imageAlt: z.string().optional(),
+    // Demo video in public/projects/ with a still to show before it plays. Replaces the image on the project page.
+    video: z.string().optional(),
+    videoPoster: z.string().optional(),
     order: z.number(),
     featured: z.boolean().default(false),
     // false keeps the page and its markdown but leaves it out of project lists

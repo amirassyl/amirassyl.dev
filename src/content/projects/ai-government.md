@@ -8,7 +8,7 @@ stack: [JavaScript, Cloudflare Workers, SWE Factory]
 demo: https://amirassyl.dev/ai-government/
 image: /projects/ai-government.jpg
 imageAlt: "AI Government landing page: serif title over layered green hills and an Enter AI Government button"
-order: 2
+order: 3
 featured: true
 ---
 

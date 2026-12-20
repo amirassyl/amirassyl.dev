@@ -7,7 +7,7 @@ stack: [Python, Pandas, SciPy, statsmodels, Matplotlib]
 repo: https://github.com/amirassyl/breast-cancer-statistics
 image: /projects/breast-cancer-statistics.jpg
 imageAlt: "Scatter plot of radius mean against concavity mean with regression line, and residuals"
-order: 5
+order: 6
 featured: false
 ---
 

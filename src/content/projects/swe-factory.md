@@ -8,7 +8,7 @@ stack: [TypeScript, Node.js, Codex, Claude Agent SDK, Playwright, Git worktrees,
 repo: https://github.com/amirassyl/swe-factory
 image: /projects/swe-factory.jpg
 imageAlt: "Scramble dashboard: a pixel-art office where eight agents sit at labelled desks, with a progress bar from Instructions to Launch"
-order: 1
+order: 2
 featured: true
 ---
 
