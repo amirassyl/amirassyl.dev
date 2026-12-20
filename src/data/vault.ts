@@ -1,3 +1,4 @@
+// The Vault page stays at /projects/vault/ but is not linked from any list for now (Amir, 2026-12-21).
 export const vaultLink = { title: 'Vault', href: '/projects/vault/' };
 
 // Place each standalone design in public/vault/<name>/ and link its index.html here.

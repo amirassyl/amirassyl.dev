@@ -5,7 +5,6 @@ import Ripple from '../components/Ripple.astro';
 import FlowerBrush from '../components/FlowerBrush.astro';
 import { site, experience } from '../data/site';
 import { getListedProjects } from '../lib/content';
-import { vaultLink } from '../data/vault';
 import { videos } from '../data/videos';
 import { fileVersion } from '../lib/assets';
 
@@ -13,7 +12,6 @@ const projects = await getListedProjects();
 // The link to the videos page appears once there is at least one video to show.
 const extraProjects = [
   ...(videos.length ? [{ title: 'Video editing', href: '/videos/', image: '/projects/video-editing.jpg' }] : []),
-  vaultLink,
 ];
 ---
 
