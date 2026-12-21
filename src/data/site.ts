@@ -6,6 +6,11 @@ export const site = {
   title: 'Amirassyl',
   description:
     'Computational Sciences student at Minerva University. I build interactive web experiences and numerical models. Open to software internships for summer 2027.',
+  /** Title and description shown above the image in link previews (chat apps, social). */
+  preview: {
+    title: 'Amirassyl S.',
+    description: 'Computational Sciences @ Minerva University',
+  },
   url: 'https://amirassyl.dev',
   email: 'amirassyl@uni.minerva.edu',
   location: 'Tokyo this year · San Francisco for summer 2027',

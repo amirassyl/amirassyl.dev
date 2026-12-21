@@ -21,8 +21,12 @@ interface Props {
   trail?: { href: string; label: string }[];
 }
 
-const { title, description = site.description, type = 'website', publishedTime, structuredData, noindex = false, trail = [] } = Astro.props;
+const { title, description: pageDescription, type = 'website', publishedTime, structuredData, noindex = false, trail = [] } = Astro.props;
 const pageTitle = title ? `${title} · ${site.shortName}` : site.title;
+const description = pageDescription ?? site.description;
+// Link previews use their own short title and line unless the page sets its own.
+const ogTitle = title ? pageTitle : site.preview.title;
+const ogDescription = pageDescription ?? site.preview.description;
 const origin = Astro.site ?? new URL(site.url);
 const canonical = new URL(Astro.url.pathname, origin);
 const path = Astro.url.pathname;
@@ -53,8 +57,8 @@ const jsonLd = structuredData ? [structuredData].flat() : path === '/' ? [person
     <link rel="alternate" type="application/rss+xml" title={`${site.shortName} — Writing`} href="/rss.xml" />
     <link rel="sitemap" href="/sitemap-index.xml" />
     <meta property="og:type" content={type} />
-    <meta property="og:title" content={pageTitle} />
-    <meta property="og:description" content={description} />
+    <meta property="og:title" content={ogTitle} />
+    <meta property="og:description" content={ogDescription} />
     <meta property="og:url" content={canonical} />
     <meta property="og:site_name" content={site.shortName} />
     <meta property="og:image" content={image} />
