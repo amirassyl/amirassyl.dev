@@ -5,7 +5,7 @@ export type JsonLd = Record<string, unknown>;
 
 // Default social preview image. Regenerate with `npm run og`.
 export const defaultImage = {
-  path: '/og-default.png',
+  path: '/og-flowers.png',
   width: 1200,
   height: 630,
   alt: 'Amirassyl S., Computational Sciences @ Minerva University, with pressed flowers in the top-right corner',
