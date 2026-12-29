@@ -252,7 +252,8 @@
   // His replies can carry links (the booking page, email, LinkedIn): turn them into real
   // links, built as elements so nothing from the reply is ever read as HTML.
   // He writes them as [label](address), so a visitor sees "book a call", not the address.
-  const LABELLED = /\[([^\]\n]+)\]\(((?:https?:\/\/|mailto:)[^\s)]+)\)/g;
+  // Pages of this site are written as /projects/fixie and open in the same tab.
+  const LABELLED = /\[([^\]\n]+)\]\(((?:https?:\/\/|mailto:|\/(?![/\\]))[^\s)]+)\)/g;
   // While a labelled link is still arriving, its label shows and its address stays hidden.
   const ARRIVING = /\[([^\]\n]*)(?:\]\([^)\s]*)?$/;
   const LINK = /(https?:\/\/[\w\-./?=&%#:~+@]+|[\w.+-]+@[\w-]+(?:\.[\w-]+)+)/g; // plain URL characters only, so a trailing emoji stays outside
@@ -392,8 +393,8 @@
     return received;
   }
 
-  async function showSticker({ key, text }, dots) {
-    if (!text) return '';
+  // A sticker's picture; the animated ones have a still version for reduced motion.
+  function stickerArt(key, text) {
     const image = new Image();
     image.alt = text;
     const path = `/pixie-stickers/${key}.webp`;
@@ -408,6 +409,12 @@
     } else {
       image.src = path;
     }
+    return { artwork, image };
+  }
+
+  async function showSticker({ key, text }, dots) {
+    if (!text) return '';
+    const { artwork, image } = stickerArt(key, text);
     try {
       await image.decode();
     } catch {
@@ -422,8 +429,48 @@
     return `[sent sticker: ${key}] ${text}`;
   }
 
-  // The conversation so far, sent with every message so he remembers it.
-  const history = [];
+  // The conversation so far, sent with every message so he remembers it. It's kept for this
+  // browser tab, so opening another page of the site doesn't wipe the chat.
+  const HISTORY_KEY = 'pixie-history';
+  const KEEP_TURNS = 60;
+  const history = savedHistory();
+
+  function savedHistory() {
+    try {
+      const turns = JSON.parse(sessionStorage.getItem(HISTORY_KEY));
+      const valid = (turn) => (turn?.role === 'user' || turn?.role === 'model') && typeof turn.text === 'string' && turn.text.trim();
+      return Array.isArray(turns) && turns.every(valid) ? turns : [];
+    } catch {
+      return [];
+    }
+  }
+  function saveHistory() {
+    try {
+      sessionStorage.setItem(HISTORY_KEY, JSON.stringify(history.slice(-KEEP_TURNS)));
+    } catch {
+      // Storage is full or blocked: the chat still works, it just won't survive a page change.
+    }
+  }
+
+  // Put a chat from an earlier page back on screen, all at once.
+  function showHistory() {
+    for (const { role, text } of history) {
+      const sticker = role === 'model' && text.match(/^\[sent sticker: ([a-z]+(?:-[a-z]+)*)\] ([\s\S]*)$/);
+      if (sticker) {
+        const line = say('', 'twin');
+        line.classList.add('twin-sticker');
+        const { artwork, image } = stickerArt(sticker[1], sticker[2]);
+        image.addEventListener('load', scrollDown);
+        line.append(artwork);
+      } else if (role === 'user') {
+        say(text, 'visitor');
+      } else {
+        for (const burst of text.split(/\n+/).map((part) => part.trim()).filter(Boolean)) setText(say('', 'twin'), burst);
+      }
+    }
+    chips.hidden = history.some((turn) => turn.role === 'user');
+    scrollDown();
+  }
 
   async function ask() {
     try {
@@ -480,6 +527,7 @@
     else if (stream) reply = await speak(stream, dots);
     if (reply.trim()) {
       history.push({ role: 'model', text: reply });
+      saveHistory();
     } else {
       // No real reply: say something in character, and forget the message so it can be sent again.
       history.pop();
@@ -514,6 +562,7 @@
     window.sound?.play(isOpen ? 'open' : 'close');
     if (!isOpen) return;
     if (!lockedOut()) wave();
+    if (!log.childElementCount && history.length) showHistory();
     if (!log.childElementCount) {
       // Let him finish saying hi before the visitor can type, so the two never overlap.
       history.push({ role: 'model', text: GREETING });

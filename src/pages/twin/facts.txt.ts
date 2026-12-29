@@ -2,10 +2,11 @@
 // data as the rest of the site, so he never knows more (or less) than the pages
 // say. The Worker reads this file and puts it in his system prompt.
 import { site, experience, education, skills } from '../../data/site';
-import { getProjects } from '../../lib/content';
+import { formatDate, getPosts, getProjects } from '../../lib/content';
 
 export async function GET() {
   const projects = await getProjects();
+  const posts = await getPosts();
   const lines = [
     `Name: ${site.name} (goes by Amir; the site uses just "${site.shortName}").`,
     `About: ${site.description}`,
@@ -26,10 +27,13 @@ export async function GET() {
     '## Projects',
     ...projects.flatMap((project) => [
       `### ${project.data.title} (${project.data.context}, ${project.data.period})`,
+      `Page: /projects/${project.id}`,
       `${project.data.summary} Stack: ${project.data.stack.join(', ')}.${project.data.repo ? ` Code: ${project.data.repo}` : ''}`,
       project.body?.trim() ?? '',
       '',
     ]),
+    '## Blog posts',
+    ...posts.flatMap((post) => [`### ${post.data.title} (${formatDate(post.data.date)})`, `Page: /blog/${post.id}`, post.body?.trim() ?? '', '']),
   ];
   return new Response(lines.join('\n'), { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
 }

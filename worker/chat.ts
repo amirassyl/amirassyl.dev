@@ -12,7 +12,7 @@
 // Every message is saved to the chat log (worker/chat-log.ts) with the reply and
 // what the request says about the sender; the chat note tells visitors this.
 import { stickers } from './twin-stickers';
-import { systemPrompt } from './twin-prompt';
+import { rightNow, systemPrompt } from './twin-prompt';
 import { logChat, readMeta, teeReply, type ChatLogEnv, type Waiter } from './chat-log';
 
 export interface ChatEnv extends ChatLogEnv {
@@ -30,10 +30,11 @@ interface RateLimiter {
 
 type Turn = { role: 'user' | 'model'; text: string };
 
-const MODEL = 'gpt-6.2-sol';
+const MODEL = 'gpt-6.2-sol'; // Pixel Amir names it when asked: keep ABOUT_PIXIE in twin-prompt.ts in step
 const OPENAI_URL = 'https://api.openai.com/v1/responses';
-const MAX_TURNS = 10; // only the end of a long chat is sent, which keeps each request small
-const MAX_CHARS = 500; // per message, same as the input's maxlength
+const MAX_TURNS = 24; // only the end of a long chat is sent, which keeps each request small
+const MAX_CHARS = 500; // per visitor message, same as the input's maxlength
+const MAX_REPLY_CHARS = 1200; // per earlier reply of his, so a longer one isn't cut mid-link
 
 // Replies the bubble shows when OpenAI can't answer. The browser picks one by status code.
 const SLOW_DOWN = 429; // this visitor is sending too fast
@@ -93,7 +94,7 @@ export async function handleChat(request: Request, env: ChatEnv, ctx?: Waiter): 
     instructions: systemPrompt(facts, friend ? await friendFacts(env) : undefined),
     input: [
       ...turns.map((turn) => ({ role: turn.role === 'model' ? 'assistant' : 'user', content: turn.text })),
-      { role: 'developer', content: `Strikes this visitor already has: ${strikes}.` },
+      { role: 'developer', content: `${rightNow(meta.page)}\nStrikes this visitor already has: ${strikes}.` },
     ],
     max_output_tokens: 1024,
     reasoning: { effort: 'low' }, // this model rejects 'none'; low keeps replies quick
@@ -268,7 +269,7 @@ function readTurns(body: unknown): Turn[] | null {
   for (const message of messages.slice(-MAX_TURNS)) {
     const { role, text } = (message ?? {}) as Partial<Turn>;
     if ((role !== 'user' && role !== 'model') || typeof text !== 'string' || !text.trim()) return null;
-    turns.push({ role, text: text.slice(0, MAX_CHARS) });
+    turns.push({ role, text: text.slice(0, role === 'user' ? MAX_CHARS : MAX_REPLY_CHARS) });
   }
   // The conversation starts with the visitor, and the last word must be theirs.
   while (turns[0]?.role === 'model') turns.shift();
