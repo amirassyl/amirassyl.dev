@@ -483,11 +483,12 @@
       if (response.ok && response.body) {
         if (response.headers.get('X-Pixie-Note') === 'sent') waitForAmir();
         const tone = response.headers.get('X-Pixie-Tone');
+        const action = response.headers.get('X-Pixie-Action');
         const key = response.headers.get('X-Pixie-Sticker');
         if (tone === 'ok' && key && key.length <= 40 && /^[a-z]+(?:-[a-z]+)*$/.test(key)) {
           return { sticker: { key, text: (await response.text()).trim() }, tone };
         }
-        return { stream: response.body, tone };
+        return { stream: response.body, tone, action };
       }
       return { fallback: FALLBACK[response.status] ?? FALLBACK[503] };
     } catch {
@@ -535,6 +536,42 @@
     window.sound?.play('reply');
   }
 
+  // Things he does on the page when asked. The Worker only lets known ones through.
+  const REOPEN_KEY = 'pixie-reopen'; // he took the visitor to this page: keep the chat open
+  const PLAY_KEY = 'pixie-play'; // ...or he brought them here to watch the demo
+  async function runAction(action) {
+    await wait(500); // a beat after he says it
+    const root = document.documentElement;
+    if (action === 'night' || action === 'day') {
+      if ((root.dataset.theme === 'dark') !== (action === 'night')) document.querySelector('.theme-toggle')?.click();
+      return;
+    }
+    if (action === 'sound on' || action === 'sound off') {
+      if ((root.dataset.sound === 'on') !== (action === 'sound on')) document.querySelector('.sound-toggle')?.click();
+      return;
+    }
+    const [, verb, path] = action.match(/^(open|play) (\/(?:[a-z0-9-]+(?:\/[a-z0-9-]+)*)?)$/) ?? [];
+    if (!verb) return;
+    const here = (location.pathname.replace(/\/+$/, '') || '/') === path;
+    if (verb === 'play' && here) return playDemo();
+    if (here) return window.scrollTo({ top: 0, behavior: lessMotion ? 'auto' : 'smooth' });
+    sessionStorage.setItem(verb === 'play' ? PLAY_KEY : REOPEN_KEY, '1');
+    location.assign(path === '/' ? '/' : `${path}/`);
+  }
+  async function playDemo() {
+    const video = document.querySelector('video.hero');
+    if (!video) return;
+    open(false); // out of the way of the video
+    video.scrollIntoView({ block: 'center', behavior: lessMotion ? 'auto' : 'smooth' });
+    try {
+      await video.play();
+    } catch {
+      // The browser only allows it without sound; the controls can turn that on.
+      video.muted = true;
+      video.play().catch(() => {});
+    }
+  }
+
   let busy = false;
   async function send(text) {
     if (busy || !text || lockedOut()) return;
@@ -547,7 +584,7 @@
     input.disabled = true;
     const dots = typingDots();
     window.sound?.play('dots');
-    const { stream, sticker, fallback, tone, ignored } = await ask();
+    const { stream, sticker, fallback, tone, ignored, action } = await ask();
     if (ignored) {
       // Strike 3 or a hostile message: no comeback, just "…" and his back.
       history.pop();
@@ -577,6 +614,7 @@
     input.disabled = false;
     busy = false;
     input.focus();
+    if (action && reply.trim()) runAction(action);
   }
 
   // Sound starts muted, so after hi he points at it once: a tap on his line turns it on.
@@ -625,6 +663,13 @@
   if (lockedOut()) lockOut();
   else setMood();
 
+  const arrived = (key) => {
+    const flag = sessionStorage.getItem(key);
+    sessionStorage.removeItem(key);
+    return Boolean(flag);
+  };
+  if (arrived(PLAY_KEY)) playDemo();
+  if (arrived(REOPEN_KEY) && history.length) open(true, false);
   if (stored(NOTE_KEY)) checkForAmir(); // a note sent from an earlier page
 
   me.addEventListener('click', () => open(bubble.hidden));

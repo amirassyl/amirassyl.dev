@@ -88,16 +88,17 @@ export async function handleChat(request: Request, env: ChatEnv, ctx?: Waiter): 
     return new Response(null, { status: SLEEPING });
   }
 
-  const [siteFacts, personal, friendFacts] = await Promise.all([
+  const [siteFacts, personal, messagePool, friendFacts] = await Promise.all([
     env.ASSETS.fetch(new URL('/twin/facts.txt', request.url).toString()).then((r) => r.text()),
     privateNote(env, 'personal_facts'),
+    privateNote(env, 'message_pool'),
     friend ? privateNote(env, 'friend_facts') : undefined,
   ]);
 
   // The system prompt goes first and never changes, so OpenAI can cache it (cached input is 20x cheaper).
   const body = JSON.stringify({
     model: MODEL,
-    instructions: systemPrompt(`${siteFacts}\n${personal}`, { friendFacts, canSendNotes: notesOn(env) && Boolean(conversation) }),
+    instructions: systemPrompt(`${siteFacts}\n${personal}`, { friendFacts, messagePool, canSendNotes: notesOn(env) && Boolean(conversation) }),
     input: [
       ...turns.map((turn) => ({ role: turn.role === 'model' ? 'assistant' : 'user', content: turn.text })),
       { role: 'developer', content: `${rightNow(meta.page)}\nStrikes this visitor already has: ${strikes}.` },
@@ -129,7 +130,9 @@ export async function handleChat(request: Request, env: ChatEnv, ctx?: Waiter): 
       return ignoring(LOCK_SECONDS);
     }
     // A note for the real Amir is sent before the visitor sees the reply, so "sent!!" is only ever said when it's true.
-    const { note, rest } = await readNote(tagged);
+    const { inside: note, rest: noted } = await readTag(tagged, '[note]', '[/note]');
+    const { inside: asked, rest } = await readTag(noted, '[do:', ']');
+    const action = tone === 'ok' ? allowedAction(asked, siteFacts) : '';
     const sent = note !== undefined && tone === 'ok' && (await sendNote(env, request, conversation, note));
     if (note !== undefined && !sent) await rest.cancel();
     const reply = note !== undefined && !sent ? textStream(noteFailed(message ?? '')) : await startedReply(rest);
@@ -145,6 +148,7 @@ export async function handleChat(request: Request, env: ChatEnv, ctx?: Waiter): 
           'Content-Type': 'text/plain; charset=utf-8',
           'Cache-Control': 'no-store',
           'X-Pixie-Tone': tone,
+          ...(action ? { 'X-Pixie-Action': action } : {}),
           ...(sent ? { 'X-Pixie-Note': 'sent' } : {}),
           ...(selected ? { 'X-Pixie-Sticker': selected } : {}),
         },
@@ -197,10 +201,9 @@ async function readTone(text: ReadableStream<string>): Promise<{ tone: Tone; sti
   return { tone, sticker: match?.[2] ?? '', rest };
 }
 
-// Take a [note]...[/note] off the front of the reply. `note` is undefined when there isn't one.
-const NOTE_OPEN = '[note]';
-const NOTE_CLOSE = '[/note]';
-async function readNote(text: ReadableStream<string>): Promise<{ note?: string; rest: ReadableStream<string> }> {
+// Take one tag off the front of the reply, e.g. [note]...[/note] or [do:night]. `inside` is
+// undefined when the reply doesn't start with it, and '' when it was never closed.
+async function readTag(text: ReadableStream<string>, open: string, close: string): Promise<{ inside?: string; rest: ReadableStream<string> }> {
   const reader = text.getReader();
   let head = '';
   let done = false;
@@ -209,15 +212,15 @@ async function readNote(text: ReadableStream<string>): Promise<{ note?: string; 
     if (next.done) done = true;
     else head += next.value;
   };
-  while (!done && head.length < NOTE_OPEN.length && NOTE_OPEN.startsWith(head)) await more();
-  let note: string | undefined;
-  if (head.startsWith(NOTE_OPEN)) {
-    while (!done && !head.includes(NOTE_CLOSE)) await more();
-    const end = head.indexOf(NOTE_CLOSE);
-    note = end < 0 ? '' : head.slice(NOTE_OPEN.length, end).trim();
-    head = end < 0 ? '' : head.slice(end + NOTE_CLOSE.length).trimStart();
+  while (!done && head.length < open.length && open.startsWith(head)) await more();
+  let inside: string | undefined;
+  if (head.startsWith(open)) {
+    while (!done && !head.includes(close, open.length)) await more();
+    const end = head.indexOf(close, open.length);
+    inside = end < 0 ? '' : head.slice(open.length, end).trim();
+    head = end < 0 ? '' : head.slice(end + close.length).trimStart();
   }
-  let started = note === undefined || head.length > 0;
+  let started = inside === undefined || head.length > 0;
   const rest = new ReadableStream<string>({
     start(controller) {
       if (head) controller.enqueue(head);
@@ -237,7 +240,20 @@ async function readNote(text: ReadableStream<string>): Promise<{ note?: string; 
       return reader.cancel(reason);
     },
   });
-  return { note, rest };
+  return { inside, rest };
+}
+
+// What he may do on the site when a visitor asks: only these words, and only pages that exist.
+function allowedAction(action: string | undefined, siteFacts: string): string {
+  if (!action) return '';
+  if (['night', 'day', 'sound on', 'sound off'].includes(action)) return action;
+  const [, verb, path] = action.match(/^(open|play) (\/[a-z0-9/-]*)$/) ?? [];
+  if (!verb) return '';
+  const page = path.replace(/\/+$/, '') || '/';
+  const facts = `${siteFacts}\n`;
+  if (verb === 'play') return facts.includes(`\nPage: ${page} (has a demo video)\n`) ? `play ${page}` : '';
+  const known = ['/', '/projects', '/blog', '/videos', '/resume'].includes(page) || facts.includes(`\nPage: ${page}\n`) || facts.includes(`\nPage: ${page} (`);
+  return known ? `open ${page}` : '';
 }
 
 function textStream(text: string): ReadableStream<string> {
@@ -324,8 +340,9 @@ function isFriend(body: unknown, phrases?: string): boolean {
 }
 
 // Facts kept in the private D1 table, never in the repo: `personal_facts` (his tastes and
-// stories, for everyone) and `friend_facts` (friend mode only).
-async function privateNote(env: ChatEnv, key: 'personal_facts' | 'friend_facts'): Promise<string> {
+// stories, for everyone), `message_pool` (real messages he approved, by situation) and
+// `friend_facts` (friend mode only).
+async function privateNote(env: ChatEnv, key: 'personal_facts' | 'friend_facts' | 'message_pool'): Promise<string> {
   const row = await env.CHAT_LOG?.prepare('SELECT value FROM private_notes WHERE key = ?')
     .bind(key)
     .first<{ value: string }>()

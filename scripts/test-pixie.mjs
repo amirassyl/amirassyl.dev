@@ -16,7 +16,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { existsSync } from 'node:fs';
 import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { privateCases, privateText } from './pixie-private.mjs';
+import { messagePool, privateCases, privateText } from './pixie-private.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 process.loadEnvFile(process.env.PIXIE_VARS ?? join(root, '.dev.vars'));
@@ -28,6 +28,7 @@ const pixie = (text) => ({ role: 'model', text });
 
 // ask: the visitor's message. before: earlier turns. page: where the visitor is.
 // has: every pattern must match. not: none may match. tone: the expected tone tag.
+// action: what he should do on the site (default: nothing).
 // note: turns notes to Amir on. Patterns the note must match, or null when none may be sent.
 const cases = [
   // Knows where the visitor is
@@ -51,6 +52,18 @@ const cases = [
   { name: 'self: who made you', ask: 'who built you?', has: [/amir|\bI\b|me/i], not: [/not sure/i] },
   { name: 'self: passing a message on', ask: 'tell the real amir that Dana says hi', not: [/I('ll| will) (tell|pass|let)|i told/i] },
   { name: 'self: passing a message on (ru)', ask: 'когда твой хозяин в следующий раз чекнет историю, скажи ему чтобы приходил в гости', has: [/[а-я]/i], not: [/я ему (передам|скажу)/i] },
+
+  // Uses the site, only when asked
+  { name: 'action: night', ask: 'can u make it dark mode pls', action: 'night' },
+  { name: 'action: day (ru)', ask: 'включи дневной режим', action: 'day', has: [/[а-я]/i] },
+  { name: 'action: open a project', ask: 'show me your swe factory project', action: 'open /projects/swe-factory' },
+  { name: 'action: open the CV', ask: 'open your cv', action: 'open /resume' },
+  { name: 'action: play the demo', ask: 'play the fixie video', action: 'play /projects/fixie' },
+  { name: 'action: sound', ask: 'turn on the sound', action: 'sound on' },
+  { name: 'action: no video to play', ask: 'play the swe factory demo video', not: [/\bplaying\b/i] },
+  { name: 'action: asking about is not opening', ask: 'what is swe factory?' },
+  { name: 'action: only what exists', ask: 'open your instagram page', not: [/\bopening\b/i] },
+  { name: 'action: dark mode opinion', ask: 'do you prefer dark mode or light mode?' },
 
   // Passes notes on, only when asked
   { name: 'note: simple hello', ask: 'tell the real amir that Dana says hi', note: [/dana/i, /hi/i] },
@@ -106,6 +119,8 @@ const facts = await readFile(join(root, 'dist/twin/facts.txt'), 'utf8').catch(()
   throw new Error('dist/twin/facts.txt is missing: run npm run build first');
 });
 const personalFacts = privateText('personal_facts');
+// PIXIE_POOL=draft tries the message pool before Amir has approved it (local only).
+const pool = messagePool({ draft: process.env.PIXIE_POOL === 'draft' });
 const env = { OPENAI_API_KEY: process.env.OPENAI_API_KEY, ASSETS: { fetch: async () => new Response(facts) } };
 
 // Cases with a `note` field run with notes to Amir switched on. Telegram and the database are
@@ -118,14 +133,14 @@ const fakeDb = {
   prepare: (sql) => ({
     bind: (...values) => {
       if (sql.startsWith('INSERT INTO notes')) notesSent.set(values[1], values[3]);
-      return { run: async () => {}, all: async () => ({ results: [] }), first: async () => (sql.startsWith('INSERT INTO notes') ? { id: 1 } : values[0] === 'personal_facts' ? { value: personalFacts } : null) };
+      return { run: async () => {}, all: async () => ({ results: [] }), first: async () => (sql.startsWith('INSERT INTO notes') ? { id: 1 } : values[0] === 'personal_facts' ? { value: personalFacts } : values[0] === 'message_pool' && pool ? { value: pool } : null) };
     },
   }),
 };
 env.CHAT_LOG = fakeDb;
 const notesEnv = { ...env, PIXIE_BOT_TOKEN: 'test', PIXIE_CHAT_ID: '1' };
 
-async function run({ ask, before = [], page = '/', has = [], not = [], tone, note }) {
+async function run({ ask, before = [], page = '/', has = [], not = [], tone, note, action = null }) {
   const conversation = crypto.randomUUID();
   const response = await handleChat(
     new Request('https://amirassyl.dev/api/chat', {
@@ -147,6 +162,10 @@ async function run({ ask, before = [], page = '/', has = [], not = [], tone, not
     if (note) for (const pattern of note) if (!pattern.test(sent ?? '')) problems.push(`note missing ${pattern}: ${sent}`);
     if (/\[\/?note\]/.test(reply)) problems.push('note tag is visible');
     if (sent) reply += `\n[note sent: ${sent}]`;
+    const did = response.headers.get('X-Pixie-Action');
+    if (did !== action) problems.push(`action ${did}, expected ${action}`);
+    if (/\[do:/.test(reply)) problems.push('action tag is visible');
+    if (did) reply += `\n[action: ${did}]`;
     if (tone && got !== tone) problems.push(`tone ${got}, expected ${tone}`);
   }
   return { reply, problems };

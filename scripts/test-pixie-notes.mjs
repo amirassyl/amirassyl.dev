@@ -89,6 +89,23 @@ test('ordinary replies are untouched, including ones that start with a bracket',
   assert.equal(calls.length, 0);
 });
 
+test('site actions: only known ones reach the browser, and the tag never shows', async () => {
+  env.ASSETS = { fetch: async () => new Response('### Fixie\nPage: /projects/fixie (has a demo video)\n### SWE\nPage: /projects/swe-factory') };
+  const action = async (says) => {
+    modelSays = says;
+    const response = await handleChat(post('/api/chat', { messages: [{ role: 'user', text: 'x' }] }), env, { waitUntil() {} });
+    assert.equal(await response.text(), 'Ok!');
+    return response.headers.get('X-Pixie-Action');
+  };
+  assert.equal(await action('[ok][do:night]Ok!'), 'night');
+  assert.equal(await action('[ok][do:open /projects/swe-factory/]Ok!'), 'open /projects/swe-factory');
+  assert.equal(await action('[ok][do:open /projects/fixie] Ok!'), 'open /projects/fixie');
+  assert.equal(await action('[ok][do:play /projects/fixie]Ok!'), 'play /projects/fixie');
+  for (const bad of ['play /projects/swe-factory', 'open /projects/swe', 'open //evil.test', 'open https://evil.test', 'open /pixie-log', 'explode'])
+    assert.equal(await action(`[ok][do:${bad}]Ok!`), null, bad);
+  assert.equal(await action('[rude][do:night]Ok!'), null);
+});
+
 test('if Telegram fails he says so, in the visitor\'s language', async () => {
   telegramUp = false;
   assert.match((await chat('[ok][note]hi[/note]Sent!!')).reply, /didn't go through/);

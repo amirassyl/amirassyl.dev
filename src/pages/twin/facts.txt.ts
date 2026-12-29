@@ -27,7 +27,7 @@ export async function GET() {
     '## Projects',
     ...projects.flatMap((project) => [
       `### ${project.data.title} (${project.data.context}, ${project.data.period})`,
-      `Page: /projects/${project.id}`,
+      `Page: /projects/${project.id}${project.data.video ? ' (has a demo video)' : ''}`,
       `${project.data.summary} Stack: ${project.data.stack.join(', ')}.${project.data.repo ? ` Code: ${project.data.repo}` : ''}`,
       project.body?.trim() ?? '',
       '',
