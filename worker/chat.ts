@@ -11,11 +11,13 @@
 //
 // Every message is saved to the chat log (worker/chat-log.ts) with the reply and
 // what the request says about the sender; the chat note tells visitors this.
+import { site } from '../src/data/site';
 import { stickers } from './twin-stickers';
 import { rightNow, systemPrompt } from './twin-prompt';
-import { logChat, readMeta, teeReply, type ChatLogEnv, type Waiter } from './chat-log';
+import { logChat, readMeta, teeReply, type Waiter } from './chat-log';
+import { notesOn, sendNote, type NotesEnv } from './notes';
 
-export interface ChatEnv extends ChatLogEnv {
+export interface ChatEnv extends NotesEnv {
   ASSETS: { fetch(request: Request | string): Promise<Response> };
   OPENAI_API_KEY?: string;
   GEMINI_API_KEY?: string; // still used by the AI Government project (worker/government.ts)
@@ -30,7 +32,7 @@ interface RateLimiter {
 
 type Turn = { role: 'user' | 'model'; text: string };
 
-const MODEL = 'gpt-6.2-sol'; // Pixel Amir names it when asked: keep ABOUT_PIXIE in twin-prompt.ts in step
+const MODEL = 'gpt-6.2-sol'; // Pixel Amir names it when asked: keep aboutPixie in twin-prompt.ts in step
 const OPENAI_URL = 'https://api.openai.com/v1/responses';
 const MAX_TURNS = 24; // only the end of a long chat is sent, which keeps each request small
 const MAX_CHARS = 500; // per visitor message, same as the input's maxlength
@@ -91,7 +93,7 @@ export async function handleChat(request: Request, env: ChatEnv, ctx?: Waiter): 
   // The system prompt goes first and never changes, so OpenAI can cache it (cached input is 20x cheaper).
   const body = JSON.stringify({
     model: MODEL,
-    instructions: systemPrompt(facts, friend ? await friendFacts(env) : undefined),
+    instructions: systemPrompt(facts, { friendFacts: friend ? await friendFacts(env) : undefined, canSendNotes: notesOn(env) && Boolean(conversation) }),
     input: [
       ...turns.map((turn) => ({ role: turn.role === 'model' ? 'assistant' : 'user', content: turn.text })),
       { role: 'developer', content: `${rightNow(meta.page)}\nStrikes this visitor already has: ${strikes}.` },
@@ -114,15 +116,19 @@ export async function handleChat(request: Request, env: ChatEnv, ctx?: Waiter): 
       record(SLEEPING);
       return new Response(null, { status: SLEEPING });
     }
-    const { tone, sticker, rest } = await readTone(upstream.body.pipeThrough(new TextDecoderStream()).pipeThrough(sseToText()));
+    const { tone, sticker, rest: tagged } = await readTone(upstream.body.pipeThrough(new TextDecoderStream()).pipeThrough(sseToText()));
     // Third strike or a hostile message: no comeback (don't feed it), just the lockout.
     if (tone === 'hostile' || (tone === 'rude' && strikes >= 2)) {
-      await rest.cancel();
+      await tagged.cancel();
       if (conversation) await lock(request, conversation);
       record(IGNORING, tone);
       return ignoring(LOCK_SECONDS);
     }
-    const reply = await startedReply(rest);
+    // A note for the real Amir is sent before the visitor sees the reply, so "sent!!" is only ever said when it's true.
+    const { note, rest } = await readNote(tagged);
+    const sent = note !== undefined && tone === 'ok' && (await sendNote(env, request, conversation, note));
+    if (note !== undefined && !sent) await rest.cancel();
+    const reply = note !== undefined && !sent ? textStream(noteFailed(message ?? '')) : await startedReply(rest);
     if (reply) {
       const recentSticker = turns.slice(-4).some((turn) => turn.role === 'model' && turn.text.startsWith('[sent sticker: '));
       const selected = tone === 'ok' && !recentSticker && Object.hasOwn(stickers, sticker) ? sticker : '';
@@ -135,6 +141,7 @@ export async function handleChat(request: Request, env: ChatEnv, ctx?: Waiter): 
           'Content-Type': 'text/plain; charset=utf-8',
           'Cache-Control': 'no-store',
           'X-Pixie-Tone': tone,
+          ...(sent ? { 'X-Pixie-Note': 'sent' } : {}),
           ...(selected ? { 'X-Pixie-Sticker': selected } : {}),
         },
       });
@@ -184,6 +191,65 @@ async function readTone(text: ReadableStream<string>): Promise<{ tone: Tone; sti
     },
   });
   return { tone, sticker: match?.[2] ?? '', rest };
+}
+
+// Take a [note]...[/note] off the front of the reply. `note` is undefined when there isn't one.
+const NOTE_OPEN = '[note]';
+const NOTE_CLOSE = '[/note]';
+async function readNote(text: ReadableStream<string>): Promise<{ note?: string; rest: ReadableStream<string> }> {
+  const reader = text.getReader();
+  let head = '';
+  let done = false;
+  const more = async () => {
+    const next = await reader.read();
+    if (next.done) done = true;
+    else head += next.value;
+  };
+  while (!done && head.length < NOTE_OPEN.length && NOTE_OPEN.startsWith(head)) await more();
+  let note: string | undefined;
+  if (head.startsWith(NOTE_OPEN)) {
+    while (!done && !head.includes(NOTE_CLOSE)) await more();
+    const end = head.indexOf(NOTE_CLOSE);
+    note = end < 0 ? '' : head.slice(NOTE_OPEN.length, end).trim();
+    head = end < 0 ? '' : head.slice(end + NOTE_CLOSE.length).trimStart();
+  }
+  let started = note === undefined || head.length > 0;
+  const rest = new ReadableStream<string>({
+    start(controller) {
+      if (head) controller.enqueue(head);
+      if (done) controller.close();
+    },
+    async pull(controller) {
+      for (;;) {
+        const { value, done: finished } = await reader.read();
+        if (finished) return controller.close();
+        const piece = started ? value : value.trimStart();
+        if (!piece) continue;
+        started = true;
+        return controller.enqueue(piece);
+      }
+    },
+    cancel(reason) {
+      return reader.cancel(reason);
+    },
+  });
+  return { note, rest };
+}
+
+function textStream(text: string): ReadableStream<string> {
+  return new ReadableStream<string>({
+    start(controller) {
+      controller.enqueue(text);
+      controller.close();
+    },
+  });
+}
+
+// Said instead of the model's "sent!!" when the note didn't go out.
+function noteFailed(message: string): string {
+  if (/[әғқңөұүһі]/i.test(message)) return `Ой, жіберілмей қалды😭\nМаған жазшы: ${site.email}`;
+  if (/[а-яё]/i.test(message)) return `Ой, не отправилось😭\nЛучше напиши мне на почту: ${site.email}`;
+  return `Ahh it didn't go through😭\nBetter email me: ${site.email}`;
 }
 
 // Use the same tab-scoped conversation ID as the browser. IPs can be shared.

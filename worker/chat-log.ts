@@ -6,6 +6,7 @@
 // The chat note tells visitors their messages are saved.
 
 import { chatStats } from './chat-stats';
+import { connectTelegram, type NotesEnv } from './notes';
 
 interface D1Statement {
   bind(...values: unknown[]): D1Statement;
@@ -319,7 +320,7 @@ ${sections || '<p class="muted">No messages yet.</p>'}
 </body></html>`;
 }
 
-export async function handleChatLog(request: Request, env: ChatLogEnv, ctx?: Waiter): Promise<Response> {
+export async function handleChatLog(request: Request, env: NotesEnv, ctx?: Waiter): Promise<Response> {
   // Without a password set, the page doesn't exist.
   if (!env.CHAT_LOG || !env.CHAT_LOG_PASSWORD) return new Response('Not found', { status: 404 });
   if (!(await passwordOk(request, env.CHAT_LOG_PASSWORD))) {
@@ -327,6 +328,7 @@ export async function handleChatLog(request: Request, env: ChatLogEnv, ctx?: Wai
   }
   const url = new URL(request.url);
   if (url.pathname === '/pixie-log/stats') return chatStats(request, env, ctx, PRIVATE);
+  if (url.pathname === '/pixie-log/telegram') return new Response(await connectTelegram(request, env), { headers: { ...PRIVATE, 'Content-Type': 'text/plain; charset=utf-8' } });
   if (url.pathname !== '/pixie-log') return new Response('Not found', { status: 404, headers: PRIVATE });
   if (url.searchParams.get('format') === 'csv') {
     const { results } = await env.CHAT_LOG.prepare(`SELECT ${COLUMNS} FROM messages ORDER BY id`).all<Row>();

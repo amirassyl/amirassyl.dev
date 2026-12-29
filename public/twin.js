@@ -481,6 +481,7 @@
       });
       if (response.status === 423) return { ignored: Number(response.headers.get('Retry-After')) || 120 };
       if (response.ok && response.body) {
+        if (response.headers.get('X-Pixie-Note') === 'sent') waitForAmir();
         const tone = response.headers.get('X-Pixie-Tone');
         const key = response.headers.get('X-Pixie-Sticker');
         if (tone === 'ok' && key && key.length <= 40 && /^[a-z]+(?:-[a-z]+)*$/.test(key)) {
@@ -492,6 +493,46 @@
     } catch {
       return { fallback: FALLBACK[503] };
     }
+  }
+
+  // After a note went to the real Amir, look for his answer while this tab is open and visible:
+  // every 10 seconds for the first 10 minutes, then once a minute, for a day.
+  const NOTE_KEY = 'pixie-note-sent';
+  let noteTimer = 0;
+  function waitForAmir() {
+    sessionStorage.setItem(NOTE_KEY, String(Date.now()));
+    checkForAmir();
+  }
+  async function checkForAmir() {
+    clearTimeout(noteTimer);
+    const since = Date.now() - stored(NOTE_KEY);
+    if (since > 24 * 3600e3) return;
+    noteTimer = setTimeout(checkForAmir, since < 10 * 60e3 ? 10e3 : 60e3);
+    if (document.hidden || busy) return;
+    try {
+      const response = await fetch('/api/pixie/replies', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ conversation: sessionStorage.getItem(CONVERSATION_KEY) }),
+      });
+      if (!response.ok) return;
+      const { replies } = await response.json();
+      while (busy) await wait(200); // let Pixel Amir finish his own line first
+      replies.forEach(showAmir);
+    } catch {
+      // Offline for a moment: the next check tries again.
+    }
+  }
+  function showAmir(text) {
+    // Bring back the earlier chat first, so his answer lands below it.
+    if (!log.childElementCount && history.length) showHistory();
+    const line = `The real Amir: ${text.replace(/\s*\n+\s*/g, ' ')}`;
+    history.push({ role: 'model', text: line });
+    saveHistory();
+    setText(say('', 'twin'), line);
+    if (bubble.hidden) open(true, false);
+    wave();
+    window.sound?.play('reply');
   }
 
   let busy = false;
@@ -556,7 +597,7 @@
     line.append(button);
   }
 
-  function open(isOpen) {
+  function open(isOpen, focus = true) {
     bubble.hidden = !isOpen;
     me.setAttribute('aria-expanded', String(isOpen));
     window.sound?.play(isOpen ? 'open' : 'close');
@@ -577,12 +618,14 @@
       });
       return;
     }
-    input.focus();
+    if (focus) input.focus();
   }
 
   // A lockout or strikes from earlier in this tab carry over a page change.
   if (lockedOut()) lockOut();
   else setMood();
+
+  if (stored(NOTE_KEY)) checkForAmir(); // a note sent from an earlier page
 
   me.addEventListener('click', () => open(bubble.hidden));
   document.addEventListener('keydown', (event) => {

@@ -16,6 +16,7 @@
     "clip": "node scripts/make-clip.mjs",
     "test:helper-preview": "node --experimental-strip-types --experimental-sqlite --test worker/helper-preview.test.mjs",
     "test:pixie": "node scripts/test-pixie.mjs",
+    "test:pixie-notes": "node --experimental-sqlite --test scripts/test-pixie-notes.mjs",
     "test:pixie-stickers": "node scripts/test-pixie-stickers.mjs"
   },
   "dependencies": {

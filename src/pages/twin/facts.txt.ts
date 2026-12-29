@@ -1,6 +1,6 @@
 // Everything Pixel Amir is allowed to know, as plain text. Built from the same
-// data as the rest of the site, so he never knows more (or less) than the pages
-// say. The Worker reads this file and puts it in his system prompt.
+// data as the rest of the site, plus the personal lines Amir approved in src/data/pixie.ts. The Worker reads this file and puts it in his system prompt.
+import { lately, personal } from '../../data/pixie';
 import { site, experience, education, skills } from '../../data/site';
 import { formatDate, getPosts, getProjects } from '../../lib/content';
 
@@ -11,9 +11,14 @@ export async function GET() {
     `Name: ${site.name} (goes by Amir; the site uses just "${site.shortName}").`,
     `About: ${site.description}`,
     `Where: ${site.location}. Minerva students move to a different country every year; this year it's Japan.`,
-    `From: Kazakhstan (the site doesn't say which city).`,
     `Looking for: ${site.status}. Anywhere in the US works.`,
     `Contact: email ${site.email}, LinkedIn ${site.links.linkedin}, GitHub ${site.links.github}.`,
+    '',
+    '## Personal',
+    ...personal.map((line) => `- ${line}`),
+    '',
+    `## Lately (as of ${lately.asOf}; if that's more than about a month ago, say it may have changed)`,
+    ...lately.lines.map((line) => `- ${line}`),
     '',
     '## Experience',
     ...experience.map((role) => `- ${role.role}, ${role.org} (${role.period}): ${role.points.join(' ')}`),

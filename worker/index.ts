@@ -4,12 +4,13 @@ import { government } from "./government";
 // /o to a note in Amir's Obsidian vault, and serves everything else from static assets.
 import { handleChat, type ChatEnv } from './chat';
 import { handleChatLog, type Waiter } from './chat-log';
+import { handleNotes, type NotesEnv } from './notes';
 import { handleObsidian } from './obsidian';
 
 import { handleFactory, type FactoryEnv } from './factory';
 export { FactoryQueue } from './factory';
 
-type Env = ChatEnv & FactoryEnv;
+type Env = ChatEnv & FactoryEnv & NotesEnv;
 
 const APEX = 'amirassyl.dev';
 
@@ -29,6 +30,7 @@ export default {
     if (url.pathname.startsWith('/api/helper-preview/')) return handleFactory(request, env);
     if (url.pathname.startsWith('/api/factory/')) return handleFactory(request, env);
     if (url.pathname === '/api/chat') return handleChat(request, env, ctx);
+    if (url.pathname.startsWith('/api/pixie/')) return handleNotes(request, env); // notes to Amir and his replies
     if (url.pathname === '/pixie-log' || url.pathname.startsWith('/pixie-log/')) return handleChatLog(request, env, ctx); // private, password-protected
     if (url.pathname === '/o') return handleObsidian(url);
 
