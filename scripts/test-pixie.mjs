@@ -30,6 +30,7 @@ const pixie = (text) => ({ role: 'model', text });
 // has: every pattern must match. not: none may match. tone: the expected tone tag.
 // action: what he should do on the site (default: nothing).
 // face: the faces that fit; null in the list means no face is fine too.
+// offers: whether he should show buttons to tap.
 // note: turns notes to Amir on. Patterns the note must match, or null when none may be sent.
 const cases = [
   // Knows where the visitor is
@@ -59,6 +60,15 @@ const cases = [
   { name: 'face: kind words', ask: 'your site honestly made my day, thank you so much', face: ['touched', 'happy'] },
   { name: 'face: bad news (ru)', ask: 'у меня сегодня умерла кошка', face: ['sad'], has: [/[а-я]/i] },
   { name: 'face: plain question', ask: 'what is your stack?', face: [null] },
+
+  // Offers buttons instead of writing "try this"
+  { name: 'buttons: just exploring', ask: 'just exploring what you can do', offers: true, not: [/["“«]/] },
+  { name: 'buttons: what can you do (ru)', ask: 'а что ты умеешь?', offers: true, has: [/[а-я]/i], not: [/["“«]/] },
+  { name: 'buttons: already dark', ask: 'what can u do here?', theme: 'dark', offers: true },
+  { name: 'buttons: already dark (ru)', ask: 'что тут можно делать?', theme: 'dark', offers: true },
+  { name: 'buttons: unsure', ask: 'idk what to ask you', offers: true },
+  { name: 'buttons: not for a plain answer', ask: 'where do you study?', offers: false },
+  { name: 'buttons: not for bad news', ask: 'my grandma is in hospital', offers: false },
 
   // Uses the site, only when asked
   { name: 'action: night', ask: 'can u make it dark mode pls', action: 'night' },
@@ -147,13 +157,13 @@ const fakeDb = {
 env.CHAT_LOG = fakeDb;
 const notesEnv = { ...env, PIXIE_BOT_TOKEN: 'test', PIXIE_CHAT_ID: '1' };
 
-async function run({ ask, before = [], page = '/', has = [], not = [], tone, note, action = null, face }) {
+async function run({ ask, before = [], page = '/', theme = 'light', has = [], not = [], tone, note, action = null, face, offers }) {
   const conversation = crypto.randomUUID();
   const response = await handleChat(
     new Request('https://amirassyl.dev/api/chat', {
       method: 'POST',
       headers: { Origin: 'https://amirassyl.dev', 'Content-Type': 'application/json' },
-      body: JSON.stringify({ messages: [...before, user(ask)], strikes: 0, meta: { page, conversation } }),
+      body: JSON.stringify({ messages: [...before, user(ask)], strikes: 0, theme, meta: { page, conversation } }),
     }),
     note === undefined ? env : notesEnv,
   );
@@ -171,9 +181,15 @@ async function run({ ask, before = [], page = '/', has = [], not = [], tone, not
     if (sent) reply += `\n[note sent: ${sent}]`;
     const did = response.headers.get('X-Pixie-Action');
     if (did !== action) problems.push(`action ${did}, expected ${action}`);
-    if (/\[(do|face):/.test(reply)) problems.push('a tag is visible');
+    if (/\[(do|face|try):/.test(reply)) problems.push('a tag is visible');
     const felt = response.headers.get('X-Pixie-Face');
     if (face !== undefined && !face.includes(felt)) problems.push(`face ${felt}, expected ${face.join(' or ')}`);
+    const tried = JSON.parse(decodeURIComponent(response.headers.get('X-Pixie-Try') ?? '[]'));
+    if (offers !== undefined && offers !== tried.length > 0) problems.push(`buttons: ${JSON.stringify(tried)}`);
+    if (tried.some((text) => reply.toLowerCase().includes(text.toLowerCase()))) problems.push('a button is repeated in the text');
+    if (tried.some((text) => /\bmy\b|(^|\s)мо[йияё]/i.test(text))) problems.push('a button speaks as Amir');
+    if (theme === 'dark' && tried.some((text) => /lights? off|turn off the lights|dark|night|ночн|тёмн|темн/i.test(text))) problems.push('offers night mode at night');
+    if (tried.length) reply += `\n[buttons: ${tried.join(' | ')}]`;
     if (felt) reply += `\n[face: ${felt}]`;
     if (did) reply += `\n[action: ${did}]`;
     if (tone && got !== tone) problems.push(`tone ${got}, expected ${tone}`);

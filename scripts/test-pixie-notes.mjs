@@ -119,6 +119,19 @@ test('faces: only known ones, after the other tags, and never shown as text', as
   assert.deepEqual(await face('[rude][face:happy]Ok!'), [null, null]);
 });
 
+test('buttons: up to three short ones, in any alphabet, never shown as text', async () => {
+  const offers = async (says) => {
+    modelSays = says;
+    const response = await handleChat(post('/api/chat', { messages: [{ role: 'user', text: 'x' }] }), env, { waitUntil() {} });
+    assert.equal(await response.text(), 'Ok!');
+    return JSON.parse(decodeURIComponent(response.headers.get('X-Pixie-Try') ?? '[]'));
+  };
+  assert.deepEqual(await offers('[ok][face:happy][try:Play the demo | "Lights off"|a|b]Ok!'), ['Play the demo', 'Lights off', 'a']);
+  assert.deepEqual(await offers('[ok][try:Покажи проекты|Сәлем]Ok!'), ['Покажи проекты', 'Сәлем']);
+  assert.deepEqual(await offers(`[ok][try:${'x'.repeat(41)}| ]Ok!`), []);
+  assert.deepEqual(await offers('[rude][try:Hi]Ok!'), []);
+});
+
 test('if Telegram fails he says so, in the visitor\'s language', async () => {
   telegramUp = false;
   assert.match((await chat('[ok][note]hi[/note]Sent!!')).reply, /didn't go through/);

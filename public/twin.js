@@ -180,14 +180,20 @@
   const form = root.querySelector('.twin-form');
   const input = form.elements.message;
   me.append(drawSprite());
-  for (const text of SUGGESTIONS) {
-    const chip = document.createElement('button');
-    chip.type = 'button';
-    chip.className = 'twin-chip';
-    chip.textContent = text;
-    chip.addEventListener('click', () => send(text));
-    chips.append(chip);
+  // Buttons above the input that send their own text: the first questions, then whatever he offers.
+  function fillChips(texts) {
+    chips.replaceChildren(
+      ...texts.map((text) => {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'twin-chip';
+        chip.textContent = text;
+        chip.addEventListener('click', () => send(text));
+        return chip;
+      }),
+    );
   }
+  fillChips(SUGGESTIONS);
   chips.hidden = true;
   // A page can give him a place in its layout (the home page puts him beside the
   // text); everywhere else he stands in the bottom-right corner.
@@ -525,12 +531,22 @@
     scrollDown();
   }
 
+  // What he suggests saying next. Encoded in the header, which can't carry Cyrillic as it is.
+  function readOffers(header) {
+    try {
+      const offers = JSON.parse(decodeURIComponent(header ?? '[]'));
+      return Array.isArray(offers) ? offers.filter((text) => typeof text === 'string' && text.trim()).slice(0, 3) : [];
+    } catch {
+      return [];
+    }
+  }
+
   async function ask() {
     try {
       const response = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: history, strikes, meta: meta() }),
+        body: JSON.stringify({ messages: history, strikes, theme: document.documentElement.dataset.theme, meta: meta() }),
       });
       if (response.status === 423) return { ignored: Number(response.headers.get('Retry-After')) || 120 };
       if (response.ok && response.body) {
@@ -538,11 +554,12 @@
         const tone = response.headers.get('X-Pixie-Tone');
         const action = response.headers.get('X-Pixie-Action');
         const face = response.headers.get('X-Pixie-Face');
+        const offers = readOffers(response.headers.get('X-Pixie-Try'));
         const key = response.headers.get('X-Pixie-Sticker');
         if (tone === 'ok' && key && key.length <= 40 && /^[a-z]+(?:-[a-z]+)*$/.test(key)) {
-          return { sticker: { key, text: (await response.text()).trim() }, tone, face };
+          return { sticker: { key, text: (await response.text()).trim() }, tone, face, offers };
         }
-        return { stream: response.body, tone, action, face };
+        return { stream: response.body, tone, action, face, offers };
       }
       return { fallback: FALLBACK[response.status] ?? FALLBACK[503] };
     } catch {
@@ -639,7 +656,7 @@
     const dots = typingDots();
     window.sound?.play('dots');
     setFace('thinking');
-    const { stream, sticker, fallback, tone, ignored, action, face } = await ask();
+    const { stream, sticker, fallback, tone, ignored, action, face, offers } = await ask();
     setFace();
     if (ignored) {
       // Strike 3 or a hostile message: no comeback, just "…" and his back.
@@ -669,9 +686,14 @@
       await speak(fallback ?? NOT_SURE, dots, true);
     }
     setFace(face, 4); // he holds it a moment after he finishes
+    if (offers?.length && reply.trim()) {
+      fillChips(offers);
+      chips.hidden = false;
+      scrollDown(); // the chips take some of the thread's height
+    }
     input.disabled = false;
     busy = false;
-    input.focus();
+    input.focus(); // after the chips, so a phone scrolls the input back into view
     if (action && reply.trim()) runAction(action);
   }
 

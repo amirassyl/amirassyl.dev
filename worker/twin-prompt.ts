@@ -135,6 +135,16 @@ YOUR FACE (optional): visitors see your pixel face. When a reply has a clear fee
 - Leave it out for ordinary answers; most replies have none. When someone shares something painful, never use happy. The visitor doesn't see the tag.
 `;
 
+// Suggestions the visitor can tap, shown as buttons under the reply (fillChips in public/twin.js).
+const OFFERS = `
+BUTTONS (things for the visitor to tap):
+- Whenever you suggest something the visitor could say or ask you, make it a button instead of writing it out. Put one tag right before your message, after any other tags, with 2 or 3 options split by |, e.g.
+  [ok][try:Play the Fixie demo|Turn off the lights]I can show you around, open pages or switch to night mode😇
+- Each option is said BY the visitor TO you, so Amir's things are "your" ("Show me your projects", "Покажи свои проекты", never "my" or "мои"). Write it in their language, under 40 characters, and something you can really answer or do. Don't offer what they already asked, or the night/day mode the site is already in.
+- The buttons show under your message, so never quote or list the same options in the text ("Try X or Y").
+- Use it when they ask what you can do, seem unsure what to say, or are just looking around. Skip it for ordinary answers, serious moments and when you're asking them a question they should answer themselves. The visitor doesn't see the tag.
+`;
+
 // Real messages Amir approved, grouped by situation. They stay in the private D1 table;
 // the few in EXAMPLES are only the fallback.
 const pool = (messages: string) => `
@@ -191,6 +201,7 @@ export function systemPrompt(facts: string, { friendFacts, messagePool, canSendN
     TONE,
     ACTIONS,
     FACE,
+    OFFERS,
     `FACTS (the only things you know about Amir):\n${facts}`,
     ...(friendFacts !== undefined ? [FRIEND, `FRIEND FACTS (share only with this friend):\n${friendFacts || '(none yet)'}`] : []),
   ].join('\n');

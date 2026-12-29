@@ -102,7 +102,7 @@ export async function handleChat(request: Request, env: ChatEnv, ctx?: Waiter): 
     instructions: systemPrompt(`${siteFacts}\n${personal}`, { friendFacts, messagePool, canSendNotes: notesOn(env) && Boolean(conversation) }),
     input: [
       ...turns.map((turn) => ({ role: turn.role === 'model' ? 'assistant' : 'user', content: turn.text })),
-      { role: 'developer', content: `${rightNow(meta.page)}\nStrikes this visitor already has: ${strikes}.` },
+      { role: 'developer', content: `${rightNow(meta.page)}${themeNow(payload)}\nStrikes this visitor already has: ${strikes}.` },
     ],
     max_output_tokens: 1024,
     reasoning: { effort: 'low' }, // this model rejects 'none'; low keeps replies quick
@@ -133,7 +133,9 @@ export async function handleChat(request: Request, env: ChatEnv, ctx?: Waiter): 
     // A note for the real Amir is sent before the visitor sees the reply, so "sent!!" is only ever said when it's true.
     const { inside: note, rest: noted } = await readTag(tagged, '[note]', '[/note]');
     const { inside: asked, rest: acted } = await readTag(noted, '[do:', ']');
-    const { inside: feeling, rest } = await readTag(acted, '[face:', ']');
+    const { inside: feeling, rest: faced } = await readTag(acted, '[face:', ']');
+    const { inside: offered, rest } = await readTag(faced, '[try:', ']');
+    const offers = tone === 'ok' ? readOffers(offered) : [];
     const face = tone === 'ok' && feeling && FACES.includes(feeling) ? feeling : '';
     const action = tone === 'ok' ? allowedAction(asked, siteFacts) : '';
     const sent = note !== undefined && tone === 'ok' && (await sendNote(env, request, conversation, note));
@@ -151,6 +153,7 @@ export async function handleChat(request: Request, env: ChatEnv, ctx?: Waiter): 
           'Content-Type': 'text/plain; charset=utf-8',
           'Cache-Control': 'no-store',
           'X-Pixie-Tone': tone,
+          ...(offers.length ? { 'X-Pixie-Try': encodeURIComponent(JSON.stringify(offers)) } : {}),
           ...(face ? { 'X-Pixie-Face': face } : {}),
           ...(action ? { 'X-Pixie-Action': action } : {}),
           ...(sent ? { 'X-Pixie-Note': 'sent' } : {}),
@@ -247,6 +250,12 @@ async function readTag(text: ReadableStream<string>, open: string, close: string
   return { inside, rest };
 }
 
+// Things he suggests the visitor says next, shown as buttons: "a | b", at most three short ones.
+function readOffers(offered = ''): string[] {
+  const offers = offered.split('|').map((text) => text.trim().replace(/^["“«]+|["”»]+$/g, '')).filter((text) => text && text.length <= 40);
+  return [...new Set(offers)].slice(0, 3);
+}
+
 // What he may do on the site when a visitor asks: only these words, and only pages that exist.
 function allowedAction(action: string | undefined, siteFacts: string): string {
   if (!action) return '';
@@ -301,6 +310,12 @@ async function secondsLocked(request: Request, conversation: string): Promise<nu
 
 function ignoring(seconds: number): Response {
   return new Response(null, { status: IGNORING, headers: { 'Retry-After': String(seconds), 'Cache-Control': 'no-store' } });
+}
+
+// Whether the site is in night or day mode, so he never offers the one they already have.
+function themeNow(body: unknown): string {
+  const theme = (body as { theme?: unknown } | null)?.theme;
+  return theme === 'dark' ? ' The site is in night mode.' : theme === 'light' ? ' The site is in day mode.' : '';
 }
 
 // How many strikes the browser says this visitor has (0, 1 or 2).
