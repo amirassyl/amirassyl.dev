@@ -106,6 +106,19 @@ test('site actions: only known ones reach the browser, and the tag never shows',
   assert.equal(await action('[rude][do:night]Ok!'), null);
 });
 
+test('faces: only known ones, after the other tags, and never shown as text', async () => {
+  const face = async (says) => {
+    modelSays = says;
+    const response = await handleChat(post('/api/chat', { messages: [{ role: 'user', text: 'x' }] }), env, { waitUntil() {} });
+    assert.equal(await response.text(), 'Ok!');
+    return [response.headers.get('X-Pixie-Face'), response.headers.get('X-Pixie-Action')];
+  };
+  assert.deepEqual(await face('[ok][face:happy]Ok!'), ['happy', null]);
+  assert.deepEqual(await face('[ok][do:night][face:touched] Ok!'), ['touched', 'night']);
+  assert.deepEqual(await face('[ok][face:evil]Ok!'), [null, null]);
+  assert.deepEqual(await face('[rude][face:happy]Ok!'), [null, null]);
+});
+
 test('if Telegram fails he says so, in the visitor\'s language', async () => {
   telegramUp = false;
   assert.match((await chat('[ok][note]hi[/note]Sent!!')).reply, /didn't go through/);

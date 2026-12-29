@@ -44,6 +44,7 @@ const NO_REPLY = 502; // OpenAI answered with nothing, twice
 const SLEEPING = 503; // the site-wide limit was hit, or OpenAI refused (credit or key spend limit used up)
 const IGNORING = 423; // he turned his back: the 2-minute lockout after strike 3 or a hostile message
 const LOCK_SECONDS = 120;
+const FACES = ['happy', 'touched', 'sad', 'surprised']; // drawn in public/twin.js
 const ATTEMPTS = 2; // a reply can end with no text; one retry usually fixes it
 
 export async function handleChat(request: Request, env: ChatEnv, ctx?: Waiter): Promise<Response> {
@@ -131,7 +132,9 @@ export async function handleChat(request: Request, env: ChatEnv, ctx?: Waiter): 
     }
     // A note for the real Amir is sent before the visitor sees the reply, so "sent!!" is only ever said when it's true.
     const { inside: note, rest: noted } = await readTag(tagged, '[note]', '[/note]');
-    const { inside: asked, rest } = await readTag(noted, '[do:', ']');
+    const { inside: asked, rest: acted } = await readTag(noted, '[do:', ']');
+    const { inside: feeling, rest } = await readTag(acted, '[face:', ']');
+    const face = tone === 'ok' && feeling && FACES.includes(feeling) ? feeling : '';
     const action = tone === 'ok' ? allowedAction(asked, siteFacts) : '';
     const sent = note !== undefined && tone === 'ok' && (await sendNote(env, request, conversation, note));
     if (note !== undefined && !sent) await rest.cancel();
@@ -148,6 +151,7 @@ export async function handleChat(request: Request, env: ChatEnv, ctx?: Waiter): 
           'Content-Type': 'text/plain; charset=utf-8',
           'Cache-Control': 'no-store',
           'X-Pixie-Tone': tone,
+          ...(face ? { 'X-Pixie-Face': face } : {}),
           ...(action ? { 'X-Pixie-Action': action } : {}),
           ...(sent ? { 'X-Pixie-Note': 'sent' } : {}),
           ...(selected ? { 'X-Pixie-Sticker': selected } : {}),

@@ -128,6 +128,13 @@ ACTIONS (things you can do on this site for the visitor):
 - If they ask for something that isn't listed here, say you can't do that one. The visitor doesn't see the tag, and nothing happens without it.
 `;
 
+// His face changes with the reply (public/twin.js draws the faces).
+const FACE = `
+YOUR FACE (optional): visitors see your pixel face. When a reply has a clear feeling, put one tag right before your message, after any other tags, e.g. [ok][face:happy]Yesss congrats!!
+  [face:happy] a joke, good news, a compliment. [face:touched] someone thanks you or says something kind. [face:sad] someone is having a hard time, or you have to disappoint them. [face:surprised] big or unexpected news.
+- Leave it out for ordinary answers; most replies have none. When someone shares something painful, never use happy. The visitor doesn't see the tag.
+`;
+
 // Real messages Amir approved, grouped by situation. They stay in the private D1 table;
 // the few in EXAMPLES are only the fallback.
 const pool = (messages: string) => `
@@ -183,6 +190,7 @@ export function systemPrompt(facts: string, { friendFacts, messagePool, canSendN
     aboutPixie(canSendNotes),
     TONE,
     ACTIONS,
+    FACE,
     `FACTS (the only things you know about Amir):\n${facts}`,
     ...(friendFacts !== undefined ? [FRIEND, `FRIEND FACTS (share only with this friend):\n${friendFacts || '(none yet)'}`] : []),
   ].join('\n');

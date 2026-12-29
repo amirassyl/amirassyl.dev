@@ -52,7 +52,22 @@
   };
   // Pixels that change for a frame: [row, column, letter]. Later frames draw on top.
   const hand = (cy, cx) => [-1, 0, 1].flatMap((dy) => [-1, 0, 1].map((dx) => [cy + dy, cx + dx, dx === dy && dx ? 'o' : 'S']));
+  // Both eyes at once: [row, left pixel, right pixel] of each eye.
+  const eyes = (...rows) => rows.flatMap(([y, a, b]) => [[y, 7, a], [y, 8, b], [y, 15, a], [y, 16, b]]);
+  const smallMouth = [[15, 10, 'S'], [15, 13, 'S'], [16, 11, 'S'], [16, 12, 'S'], [15, 11, 'm'], [15, 12, 'm']];
+  const worriedBrows = [[9, 7, 'o'], [8, 8, 'o'], [9, 16, 'o'], [8, 15, 'o']];
+  const rosy = [[14, 4, 'b'], [14, 19, 'b']];
   const FRAMES = {
+    // Faces that match a reply (Figma "Pixel Amir reacts"), shown by the class face-<name>.
+    happy: [...eyes([11, 'S', 'S'], [12, 'E', 'E'], [13, 'S', 'S']), [15, 11, 'm'], [15, 12, 'm'], ...rosy],
+    touched: [...eyes([11, 'w', 'w'], [12, 'E', 'E'], [13, 'E', 'w']), ...worriedBrows, ...rosy],
+    sad: [...eyes([11, 'S', 'S'], [12, 'w', 'E'], [13, 'E', 'E']), ...worriedBrows, ...smallMouth, [16, 10, 'm'], [16, 13, 'm']],
+    surprised: [[8, 7, 'o'], [8, 8, 'o'], [8, 15, 'o'], [8, 16, 'o'], ...smallMouth, [16, 11, 'm'], [16, 12, 'm']],
+    thinking: [...eyes([11, 'E', 'w'], [12, 'E', 'E'], [13, 'S', 'S']), [8, 15, 'o'], [8, 16, 'o'], ...smallMouth, [15, 11, 'S'], [15, 13, 'm']],
+    // Eyes turned to what the visitor hovers, shown by gaze-<direction>.
+    left: eyes([11, 'E', 'S'], [12, 'E', 'S'], [13, 'E', 'S']),
+    right: eyes([11, 'S', 'E'], [12, 'S', 'E'], [13, 'S', 'E']),
+    up: eyes([11, 'w', 'E'], [12, 'E', 'E'], [13, 'S', 'S']),
     look: [[11, 8, 'G'], [12, 8, 'S'], [13, 8, 'S'], [11, 16, 'G'], [12, 16, 'S'], [13, 16, 'S'], [11, 7, 'E'], [11, 15, 'E']], // eyes turn to the input
     blink: [11, 12].flatMap((y) => [7, 8, 15, 16].map((x) => [y, x, 'S'])), // eyes close to a line
     talk: [[15, 11, 'm'], [15, 12, 'm']], // smile opens into a little D
@@ -240,6 +255,44 @@
     root.classList.add('waving');
     setTimeout(() => root.classList.remove('waving'), 1100);
   }
+
+  // A face to go with a reply. Rude visitors get the smirk or shades instead (setMood).
+  const FACES = ['happy', 'touched', 'sad', 'surprised', 'thinking'];
+  let faceTimer = 0;
+  function setFace(face, seconds) {
+    clearTimeout(faceTimer);
+    root.classList.remove(...FACES.map((name) => `face-${name}`));
+    if (!FACES.includes(face) || strikes > 0 || lockedOut()) return;
+    root.classList.add(`face-${face}`);
+    if (seconds) faceTimer = setTimeout(() => setFace(), seconds * 1000);
+  }
+
+  // His eyes follow the link or button under a mouse, and drift back a second after it leaves.
+  let gazeTimer = 0;
+  function gaze(direction) {
+    clearTimeout(gazeTimer);
+    root.classList.remove('gaze-left', 'gaze-right', 'gaze-up');
+    if (direction) root.classList.add(`gaze-${direction}`);
+  }
+  document.addEventListener('pointerover', (event) => {
+    if (event.pointerType !== 'mouse') return;
+    const target = event.target.closest?.('a, button, video, summary');
+    if (!target || root.contains(target)) {
+      if (root.matches('.gaze-left, .gaze-right, .gaze-up')) {
+        clearTimeout(gazeTimer);
+        gazeTimer = setTimeout(() => gaze(), 1000);
+      }
+      return;
+    }
+    const there = target.getBoundingClientRect();
+    const face = me.getBoundingClientRect();
+    // From between his eyes to the nearest point of the thing hovered, so a wide row counts as beside him.
+    const eyeX = face.left + face.width / 2;
+    const eyeY = face.top + face.height * 0.38;
+    const dx = Math.min(Math.max(event.clientX, there.left), there.right) - eyeX;
+    const dy = there.top + there.height / 2 - eyeY;
+    gaze(dy < 0 && Math.abs(dy) > Math.abs(dx) ? 'up' : dx < 0 ? 'left' : 'right');
+  });
 
   // He looks at the input while the visitor types.
   input.addEventListener('focus', () => root.classList.add('looking'));
@@ -484,11 +537,12 @@
         if (response.headers.get('X-Pixie-Note') === 'sent') waitForAmir();
         const tone = response.headers.get('X-Pixie-Tone');
         const action = response.headers.get('X-Pixie-Action');
+        const face = response.headers.get('X-Pixie-Face');
         const key = response.headers.get('X-Pixie-Sticker');
         if (tone === 'ok' && key && key.length <= 40 && /^[a-z]+(?:-[a-z]+)*$/.test(key)) {
-          return { sticker: { key, text: (await response.text()).trim() }, tone };
+          return { sticker: { key, text: (await response.text()).trim() }, tone, face };
         }
-        return { stream: response.body, tone, action };
+        return { stream: response.body, tone, action, face };
       }
       return { fallback: FALLBACK[response.status] ?? FALLBACK[503] };
     } catch {
@@ -584,7 +638,9 @@
     input.disabled = true;
     const dots = typingDots();
     window.sound?.play('dots');
-    const { stream, sticker, fallback, tone, ignored, action } = await ask();
+    setFace('thinking');
+    const { stream, sticker, fallback, tone, ignored, action, face } = await ask();
+    setFace();
     if (ignored) {
       // Strike 3 or a hostile message: no comeback, just "…" and his back.
       history.pop();
@@ -600,6 +656,7 @@
       sessionStorage.setItem(STRIKES_KEY, String(strikes));
       setMood();
     }
+    setFace(face);
     let reply = '';
     if (sticker) reply = await showSticker(sticker, dots);
     else if (stream) reply = await speak(stream, dots);
@@ -611,6 +668,7 @@
       history.pop();
       await speak(fallback ?? NOT_SURE, dots, true);
     }
+    setFace(face, 4); // he holds it a moment after he finishes
     input.disabled = false;
     busy = false;
     input.focus();

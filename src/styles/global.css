@@ -607,7 +607,15 @@ a[data-ripple]:hover {
 .twin-wave-b,
 .twin-smug,
 .twin-shades,
-.twin-back {
+.twin-back,
+.twin-happy,
+.twin-touched,
+.twin-sad,
+.twin-surprised,
+.twin-thinking,
+.twin-left,
+.twin-right,
+.twin-up {
   visibility: hidden;
 }
 /* Pixel Amir fights back: strike 1 smug, strike 2 shades, locked out = back turned. */
@@ -625,6 +633,23 @@ a[data-ripple]:hover {
 .twin.blinking .twin-blink,
 .twin.looking .twin-look {
   visibility: visible;
+}
+/* A face that matches his reply, and eyes that follow what the visitor hovers. */
+.twin.face-happy .twin-happy,
+.twin.face-touched .twin-touched,
+.twin.face-sad .twin-sad,
+.twin.face-surprised .twin-surprised,
+.twin.face-thinking .twin-thinking,
+.twin.gaze-left .twin-left,
+.twin.gaze-right .twin-right,
+.twin.gaze-up .twin-up {
+  visibility: visible;
+}
+/* One pair of eyes at a time: a mood or a face wins over a gaze, and a gaze over looking at the input. */
+.twin:is([class*='face-'], [class*='gaze-']) .twin-look,
+.twin:is([class*='face-'], [class*='mood-']) :is(.twin-left, .twin-right, .twin-up),
+.twin[class*='face-'] .twin-blink {
+  visibility: hidden;
 }
 .twin.talking .twin-talk {
   animation: twin-flip 0.2s steps(1) infinite;
