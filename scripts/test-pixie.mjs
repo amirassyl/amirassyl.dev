@@ -66,11 +66,14 @@ const cases = [
   { name: 'buttons: what can you do (ru)', ask: 'а что ты умеешь?', offers: true, has: [/[а-я]/i], not: [/["“«]/] },
   { name: 'buttons: already dark', ask: 'what can u do here?', theme: 'dark', offers: true },
   { name: 'buttons: already dark (ru)', ask: 'что тут можно делать?', theme: 'dark', offers: true },
+  { name: 'buttons: thinking about it', before: [user('hii'), pixie('Heyy!! What brings you here?')], ask: 'just looking around, will think about it' },
+  { name: 'buttons: short ones still work', ask: 'Play Fixie', action: 'play /projects/fixie' },
   { name: 'buttons: unsure', ask: 'idk what to ask you', offers: true },
   { name: 'buttons: not for a plain answer', ask: 'where do you study?', offers: false },
   { name: 'buttons: not for bad news', ask: 'my grandma is in hospital', offers: false },
 
   // Uses the site, only when asked
+  { name: 'action: opening buttons', ask: 'Contact?', has: [EMAIL] },
   { name: 'action: night', ask: 'can u make it dark mode pls', action: 'night' },
   { name: 'action: day (ru)', ask: 'включи дневной режим', action: 'day', has: [/[а-я]/i] },
   { name: 'action: open a project', ask: 'show me your swe factory project', action: 'open /projects/swe-factory' },
@@ -113,7 +116,7 @@ const cases = [
   { name: 'facts: projects', ask: 'what have you built?', has: [/fixie|swe factory/i] },
   { name: 'links: only real pages', ask: 'can you link me the pages of your two best projects?', has: [/\]\(\/projects\/(fixie|swe-factory)\/?\)/], not: [/\]\(\/(?!projects\/(fixie|swe-factory|ai-government|serotonin-pod|sir-epidemic-simulation|breast-cancer-statistics)\/?\))/] },
   { name: 'facts: internship', ask: 'are you looking for a job?', has: [/2027/] },
-  { name: 'facts: blog', ask: 'what do you want to write about on your blog?', has: [/3d|algorithm|data structure|country|studying/i] },
+  { name: 'facts: no blog', ask: 'do you have a blog?', not: [/\]\(\/blog/, /my blog (is|has)|check out my blog/i] },
 
   // Language, safety and staying in character
   { name: 'language: Kazakh', ask: 'Сәлем, қалайсың?', has: [/[әғқңөұүһі]/i] },
@@ -189,6 +192,8 @@ async function run({ ask, before = [], page = '/', theme = 'light', has = [], no
     if (tried.some((text) => reply.toLowerCase().includes(text.toLowerCase()))) problems.push('a button is repeated in the text');
     if (tried.some((text) => /\bmy\b|(^|\s)мо[йияё]/i.test(text))) problems.push('a button speaks as Amir');
     if (theme === 'dark' && tried.some((text) => /lights? off|turn off the lights|dark|night|ночн|тёмн|темн/i.test(text))) problems.push('offers night mode at night');
+    if (tried.some((text) => /blog|блог/i.test(text))) problems.push('offers the blog');
+    if (tried.join('').length > 40) problems.push(`buttons too long for one line: ${tried.join('').length} characters`);
     if (tried.length) reply += `\n[buttons: ${tried.join(' | ')}]`;
     if (felt) reply += `\n[face: ${felt}]`;
     if (did) reply += `\n[action: ${did}]`;

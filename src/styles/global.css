@@ -768,14 +768,15 @@ a[data-ripple]:hover {
 }
 /* Suggested first questions. */
 .twin-chips {
-  display: flex;
-  flex-wrap: wrap;
+  display: flex; /* one line: showChips() in twin.js leaves out what doesn't fit */
   gap: var(--space-1);
 }
 .twin-chips[hidden] {
   display: none;
 }
 .twin-chip {
+  flex: none;
+  white-space: nowrap;
   padding: var(--space-1) var(--space-3);
   border: var(--border);
   border-radius: 999px;

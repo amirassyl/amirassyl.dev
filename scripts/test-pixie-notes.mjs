@@ -128,7 +128,7 @@ test('buttons: up to three short ones, in any alphabet, never shown as text', as
   };
   assert.deepEqual(await offers('[ok][face:happy][try:Play the demo | "Lights off"|a|b]Ok!'), ['Play the demo', 'Lights off', 'a']);
   assert.deepEqual(await offers('[ok][try:Покажи проекты|Сәлем]Ok!'), ['Покажи проекты', 'Сәлем']);
-  assert.deepEqual(await offers(`[ok][try:${'x'.repeat(41)}| ]Ok!`), []);
+  assert.deepEqual(await offers(`[ok][try:${'x'.repeat(25)}| ]Ok!`), []);
   assert.deepEqual(await offers('[rude][try:Hi]Ok!'), []);
 });
 

@@ -252,7 +252,7 @@ async function readTag(text: ReadableStream<string>, open: string, close: string
 
 // Things he suggests the visitor says next, shown as buttons: "a | b", at most three short ones.
 function readOffers(offered = ''): string[] {
-  const offers = offered.split('|').map((text) => text.trim().replace(/^["“«]+|["”»]+$/g, '')).filter((text) => text && text.length <= 40);
+  const offers = offered.split('|').map((text) => text.trim().replace(/^["“«]+|["”»]+$/g, '')).filter((text) => text && text.length <= 24);
   return [...new Set(offers)].slice(0, 3);
 }
 
@@ -265,7 +265,7 @@ function allowedAction(action: string | undefined, siteFacts: string): string {
   const page = path.replace(/\/+$/, '') || '/';
   const facts = `${siteFacts}\n`;
   if (verb === 'play') return facts.includes(`\nPage: ${page} (has a demo video)\n`) ? `play ${page}` : '';
-  const known = ['/', '/projects', '/blog', '/videos', '/resume'].includes(page) || facts.includes(`\nPage: ${page}\n`) || facts.includes(`\nPage: ${page} (`);
+  const known = ['/', '/projects', '/videos', '/resume'].includes(page) || facts.includes(`\nPage: ${page}\n`) || facts.includes(`\nPage: ${page} (`);
   return known ? `open ${page}` : '';
 }
 

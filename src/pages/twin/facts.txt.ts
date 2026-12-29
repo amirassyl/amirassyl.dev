@@ -3,11 +3,10 @@
 // kept in the private D1 table (scripts/pixie-facts.mjs). Only the Worker can read this file:
 // worker/index.ts answers 404 to everyone else. The Worker reads this file and puts it in his system prompt.
 import { site, experience, education, skills } from '../../data/site';
-import { formatDate, getPosts, getProjects } from '../../lib/content';
+import { getProjects } from '../../lib/content';
 
 export async function GET() {
   const projects = await getProjects();
-  const posts = await getPosts();
   const lines = [
     `Name: ${site.name} (goes by Amir; the site uses just "${site.shortName}").`,
     `About: ${site.description}`,
@@ -32,8 +31,6 @@ export async function GET() {
       project.body?.trim() ?? '',
       '',
     ]),
-    '## Blog posts',
-    ...posts.flatMap((post) => [`### ${post.data.title} (${formatDate(post.data.date)})`, `Page: /blog/${post.id}`, post.body?.trim() ?? '', '']),
   ];
   return new Response(lines.join('\n'), { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
 }

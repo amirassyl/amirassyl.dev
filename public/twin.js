@@ -97,7 +97,7 @@
 
   const GREETING = "Heyy, I'm pixel Amir! ask me anything🫶🏻";
   // Suggested first questions, shown until the visitor sends something.
-  const SUGGESTIONS = ['What are you working on?', 'Your projects?', 'How can I reach you?'];
+  const SUGGESTIONS = ["What's new?", 'Your projects?', 'Contact?'];
   // What he says when there's no real reply, keyed by the status /api/chat returns.
   const FALLBACK = {
     429: 'Slow down a bit😭 I can only type so fast',
@@ -192,6 +192,11 @@
         return chip;
       }),
     );
+  }
+  // Always one line: whatever doesn't fit beside the others is left out.
+  function showChips() {
+    chips.hidden = false;
+    while (chips.childElementCount > 1 && chips.scrollWidth > chips.clientWidth) chips.lastElementChild.remove();
   }
   fillChips(SUGGESTIONS);
   chips.hidden = true;
@@ -527,7 +532,8 @@
         for (const burst of text.split(/\n+/).map((part) => part.trim()).filter(Boolean)) setText(say('', 'twin'), burst);
       }
     }
-    chips.hidden = history.some((turn) => turn.role === 'user');
+    if (history.some((turn) => turn.role === 'user')) chips.hidden = true;
+    else showChips();
     scrollDown();
   }
 
@@ -688,7 +694,7 @@
     setFace(face, 4); // he holds it a moment after he finishes
     if (offers?.length && reply.trim()) {
       fillChips(offers);
-      chips.hidden = false;
+      showChips();
       scrollDown(); // the chips take some of the thread's height
     }
     input.disabled = false;
@@ -730,7 +736,7 @@
       speak(GREETING).then(() => {
         busy = false;
         input.disabled = lockedOut();
-        chips.hidden = false;
+        showChips();
         nudgeSound();
         input.focus();
       });
