@@ -23,7 +23,7 @@ export interface ChatEnv extends NotesEnv {
   GEMINI_API_KEY?: string; // still used by the AI Government project (worker/government.ts)
   CHAT_VISITOR_LIMIT?: RateLimiter;
   CHAT_SITE_LIMIT?: RateLimiter;
-  FRIEND_PHRASES?: string; // secret: comma-separated nicknames that turn on friend mode, e.g. "amirkaa"
+  FRIEND_PHRASES?: string; // secret: comma-separated nicknames that turn on friend mode
 }
 
 interface RateLimiter {
@@ -88,12 +88,16 @@ export async function handleChat(request: Request, env: ChatEnv, ctx?: Waiter): 
     return new Response(null, { status: SLEEPING });
   }
 
-  const facts = await env.ASSETS.fetch(new URL('/twin/facts.txt', request.url).toString()).then((r) => r.text());
+  const [siteFacts, personal, friendFacts] = await Promise.all([
+    env.ASSETS.fetch(new URL('/twin/facts.txt', request.url).toString()).then((r) => r.text()),
+    privateNote(env, 'personal_facts'),
+    friend ? privateNote(env, 'friend_facts') : undefined,
+  ]);
 
   // The system prompt goes first and never changes, so OpenAI can cache it (cached input is 20x cheaper).
   const body = JSON.stringify({
     model: MODEL,
-    instructions: systemPrompt(facts, { friendFacts: friend ? await friendFacts(env) : undefined, canSendNotes: notesOn(env) && Boolean(conversation) }),
+    instructions: systemPrompt(`${siteFacts}\n${personal}`, { friendFacts, canSendNotes: notesOn(env) && Boolean(conversation) }),
     input: [
       ...turns.map((turn) => ({ role: turn.role === 'model' ? 'assistant' : 'user', content: turn.text })),
       { role: 'developer', content: `${rightNow(meta.page)}\nStrikes this visitor already has: ${strikes}.` },
@@ -307,21 +311,23 @@ async function startedReply(text: ReadableStream<string>): Promise<ReadableStrea
 }
 
 // Friend mode is on when any of the visitor's messages so far uses one of the nicknames
-// (case-insensitive, extra trailing letters allowed: "Amirkaaa" counts). Scanning what the
+// (case-insensitive, extra trailing letters allowed). Scanning what the
 // browser sends is safe: faking it is no different from typing the nickname.
 function isFriend(body: unknown, phrases?: string): boolean {
   const names = (phrases ?? '').split(',').map((p) => p.trim()).filter(Boolean);
   const messages = (body as { messages?: unknown } | null)?.messages;
   if (!names.length || !Array.isArray(messages)) return false;
   const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const variants = names.map((name) => `${literal(name)}${literal(name.at(-1)!)}*`); // amirkaa, amirkaaa, ...
+  const variants = names.map((name) => `${literal(name)}${literal(name.at(-1)!)}*`);
   const pattern = new RegExp(`(?<!\\p{L})(?:${variants.join('|')})(?!\\p{L})`, 'iu'); // whole word only
   return messages.some((m) => (m as Partial<Turn>)?.role === 'user' && typeof (m as Partial<Turn>).text === 'string' && pattern.test((m as Turn).text));
 }
 
-// The personal facts for friend mode, kept in the private D1 table (never in the repo).
-async function friendFacts(env: ChatEnv): Promise<string> {
-  const row = await env.CHAT_LOG?.prepare("SELECT value FROM private_notes WHERE key = 'friend_facts'")
+// Facts kept in the private D1 table, never in the repo: `personal_facts` (his tastes and
+// stories, for everyone) and `friend_facts` (friend mode only).
+async function privateNote(env: ChatEnv, key: 'personal_facts' | 'friend_facts'): Promise<string> {
+  const row = await env.CHAT_LOG?.prepare('SELECT value FROM private_notes WHERE key = ?')
+    .bind(key)
     .first<{ value: string }>()
     .catch(() => null);
   return row?.value ?? '';

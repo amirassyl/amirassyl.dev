@@ -14,6 +14,17 @@ type Env = ChatEnv & FactoryEnv & NotesEnv;
 
 const APEX = 'amirassyl.dev';
 
+// Pixel Amir's facts file is for the Worker only (worker/chat.ts reads it straight from the assets).
+function isPrivateFile(pathname: string): boolean {
+  let path = pathname;
+  try {
+    path = decodeURIComponent(pathname);
+  } catch {
+    // Not valid encoding: compare it as it is.
+  }
+  return /^[\\/]+twin([\\/]|$)/i.test(path);
+}
+
 export default {
   async fetch(request: Request, env: Env, ctx: Waiter): Promise<Response> {
     const url = new URL(request.url);
@@ -33,6 +44,8 @@ export default {
     if (url.pathname.startsWith('/api/pixie/')) return handleNotes(request, env); // notes to Amir and his replies
     if (url.pathname === '/pixie-log' || url.pathname.startsWith('/pixie-log/')) return handleChatLog(request, env, ctx); // private, password-protected
     if (url.pathname === '/o') return handleObsidian(url);
+
+    if (isPrivateFile(url.pathname)) return env.ASSETS.fetch(new URL('/404', url).toString()).then((page) => new Response(page.body, { status: 404, headers: page.headers }));
 
     const asset = await env.ASSETS.fetch(request);
     const guidePages = ['/ai-government/', '/ai-government/index.html', '/ai-government/helper-status.html', '/ai-government/helper-status'];
